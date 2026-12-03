@@ -1,11 +1,13 @@
-# Proposal: discover and selectively read presentation assets
+# Presentation assets: architecture and implementation decisions
 
-Status: **architecture under implementation**. Catalog declarations, an authoring
-schema and a native C++ validator are implemented in 0.1.4 development; see the
-[catalog contract](../presentation-catalog.md). Automatic detection, locator
-generation, discovery handles and selective asset I/O remain planned in the
-[roadmap](../../ROADMAP.md). Existing normative byte/profile contracts remain the
-[container 1.0 specification](../specification.md) and [profile 1.0](../profile.md).
+This document preserves the original design rationale. The 0.1.4 source now
+implements the writer, discovery handle, CLI and SDKs; final CI acceptance
+is pending. The [catalog contract](../presentation-catalog.md) is authoritative
+for actual public API and CLI names. Automatic detection requires explicit
+--project-root; --presentation-plan provides mappings and --no-presentation
+disables automatic detection only. Node/JVM have local persistent handles;
+custom range callbacks are currently C/C++ and Python. The original proposal
+below is not a separate claim of shipped API names or additional budgets.
 
 ## Decision and rationale
 
@@ -130,17 +132,17 @@ Proposed flags below are **not available in 0.1.3**:
 
 ```sh
 ylplugin create --manifest plugin.ylspec --root resources \
-  --project-root . --presentation auto --output plugin.ylplugin
+  --project-root . --output plugin.ylplugin
 # Explicit source/package-path mappings and role exclusions:
 ylplugin create --manifest plugin.ylspec --plan resources.json \
-  --project-root . --presentation-config presentation.json --output plugin.ylplugin
+  --project-root . --presentation-plan presentation.json --output plugin.ylplugin
 # Deliberately build without a presentation catalog:
 ylplugin create --manifest plugin.ylspec --root resources \
-  --presentation off --output plugin.ylplugin
+  --no-presentation --output plugin.ylplugin
 ```
 
 `--root` continues to mean runtime-resource input. `--project-root` is the bounded
-presentation search root; absent an override, it is the manifest's parent. Do not
+presentation search root; without an explicit root, detection is disabled. Do not
 walk ancestors, dependency directories, home directories or the complete project
 tree. Resolve explicitly configured source paths inside that root, reject
 symlinks/reparse escapes and include only regular files.
@@ -169,7 +171,7 @@ build report; never use filesystem traversal order as precedence. Explicit
 mappings take priority, and a missing explicit source is an error rather than a
 silent fallback. A missing conventional file is a normal absent role.
 
-Default package paths preserve the selected project-relative path. An explicit
+Default generated paths prefix the selected project-relative path with presentation/. An explicit
 mapping can provide another portable package path, including when a source
 filename is Unicode. Reuse an existing input resource only when bytes and the
 public/store policy match. Conflicting same-path content or codecs require a

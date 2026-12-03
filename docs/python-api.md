@@ -54,3 +54,19 @@ preflight and plugin activation are separate trust decisions.
 
 `permission_bytes(target, optional=True)` copies the native byte representation
 to Python bytes and rejects string/mask declarations; no decimal-string encoding is involved.
+
+## Presentation discovery (0.1.4 source)
+
+```python
+from ylplugin import Library, PresentationLimits
+sdk = Library()
+with sdk.presentation("plugin.ylplugin", presentation_limits=PresentationLimits(text=65536)) as p:
+    print(p.catalog)
+    data = p.read("readme", cancel=lambda: False)
+# Custom synchronous exact-range source: p = sdk.presentation_reader(size, reader)
+with sdk.open("plugin.ylplugin") as pkg:
+    pkg.check_presentation_toc()
+```
+
+Keep sources immutable and callbacks valid. Selected bytes are hash-checked,
+not publisher-authenticated. See [catalog API](presentation-catalog.md).

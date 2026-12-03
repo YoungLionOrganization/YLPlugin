@@ -76,3 +76,17 @@ itself is not transferable.
 
 `permissionBytes(target, {optional: true})` returns a copied Buffer for a byte
 permission declaration and rejects other representations. No bit meanings are assigned.
+
+## Presentation discovery (0.1.4 source)
+
+```js
+import {Presentation, presentation, readPresentationAsset} from '@younglionorganization/ylplugin';
+const p = new Presentation('plugin.ylplugin');
+try { console.log(p.catalog); const bytes = p.read('readme'); }
+finally { p.close(); }
+```
+
+CommonJS has the same exports. Convenience functions `presentation(path)`
+and `readPresentationAsset(path,id)` open independently. Native descriptors
+preserve exact integers. `Package.checkPresentationToc()` checks index
+agreement separately. See [catalog API](presentation-catalog.md).

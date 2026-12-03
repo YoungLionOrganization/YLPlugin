@@ -143,3 +143,6 @@ license and similar files, while their bytes stay in ordinary payload resources.
 Metadata-only operations will keep their current read boundary. Fetching a file
 will be an explicit operation for that one declared range. This is future work,
 not an existing asset reader in 0.1.3.
+
+The 0.1.4 source now implements a separate [presentation discovery API](presentation-catalog.md).
+It does not alter the metadata-only read scope. Final CI/publication is pending.

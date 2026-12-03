@@ -138,3 +138,14 @@ a namespaced catalog from an already parsed YLSpec document. It performs no file
 I/O. See the [catalog contract](presentation-catalog.md) for limits, ownership,
 errors and the distinction from actual asset reads. This helper is absent from
 0.1.3 and does not expose a C/JS/JVM/Python asset API yet.
+
+### Presentation discovery and writer (0.1.4 source)
+
+Include `ylplugin/presentation.hpp`. `PresentationDiscovery(path)` or the
+size + exact-reader constructor lists descriptors through `catalog()` and
+reads one complete hash-checked asset via `read(id,cancel)`.
+`create_presented(output,manifest,inputs,catalog,options)` generates physical
+locators; normal create regenerates an explicit catalog's locators.
+`check_presentation_toc(package)` checks full index agreement separately.
+The additive C ABI provides open/path-or-reader, catalog JSON, read bytes,
+close and check_toc plus independent versioned limits. See [catalog API](presentation-catalog.md).

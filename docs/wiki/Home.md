@@ -70,18 +70,14 @@ adapters implement data, approved native libraries and optional Qt RCC mounting.
 WASM execution in the example is supplied explicitly by its Node host; there is
 no automatic Python execution adapter, Android AAR, installer or dependency solver.
 
-## 0.1.4 development and planned plugin front pages
+## 0.1.4 development: plugin front pages
 
-The [catalog contract](../presentation-catalog.md) now has an experimental C++
-declaration validator and schema on main. The source SDK is 0.1.4; installation
-examples stay on release 0.1.3. Native/facade versions must match.
+The [catalog contract](../presentation-catalog.md) documents the source writer,
+exact-range discovery, CLI and SDK APIs. Version 0.1.4 remains unreleased
+pending core and SDK CI. Earlier P1 verification does not cover newer changes.
 
-
-The [roadmap](Roadmap.md) describes automatic icon/README/license/security file
-selection, descriptor-only metadata and explicit reads of individual assets.
-The [architecture proposal](../design/presentation-assets.md) uses the existing
-container layout and explains stable locator generation. These are planned
-features, distinct from the implemented metadata-only API.
+Use an explicit project root for detection, list descriptors and request
+individual assets. Preview hashes do not establish publisher trust.
 
 ## Evidence and document status
 

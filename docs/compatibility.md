@@ -33,3 +33,10 @@ Node integer results beyond 2^53-1 are bigint. Java reports signed integers as
 Long and larger unsigned values as BigInteger; Python uses exact int. Permission
 integer masks remain restricted by the profile to signed-64 nonnegative values.
 Byte masks and resource buffers remain numeric bytes, not decimal strings.
+
+## Presentation 0.1.4 development
+
+The optional extension retains container/profile 1.0 and C ABI 1. New C ABI
+calls are additive. Older readers may ignore the extension; older writers
+cannot regenerate locators. Use matching native/facade 0.1.4 builds.
+Final CI and publication are pending; platform and runtime limits remain.

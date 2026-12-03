@@ -34,3 +34,17 @@ Gradle creates sources/documentation JARs and a staging Maven repository.
 Signing/publication is a separate manual workflow, not a configuration side
 effect. No credentials are needed to compile/test. See [Java lifecycle and
 platform rules](java-api.md). The library does not execute Kotlin plugins.
+
+## Presentation discovery (0.1.4 source)
+
+```kotlin
+import xyz.younglion.ylplugin.kotlin.openPresentation
+import java.nio.file.Path
+openPresentation(Path.of("plugin.ylplugin")) { p ->
+    println(p.catalog())
+    val data = p.read("readme")
+}
+```
+
+The helper uses Java/JNI's AutoCloseable discovery handle. See
+[catalog API](presentation-catalog.md).

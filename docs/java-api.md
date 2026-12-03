@@ -58,3 +58,17 @@ See [compatibility](compatibility.md) and [publishing](publishing.md).
 
 `permissionBytes(target, optional)` returns a copied byte array. Use
 Byte.toUnsignedInt for numeric 0..255 display; byte -1 preserves the 255 bit pattern.
+
+## Presentation discovery (0.1.4 source)
+
+```java
+try (Presentation p = YLPlugin.openPresentation("plugin.ylplugin")) {
+    System.out.println(p.catalog());
+    byte[] data = p.read("readme");
+}
+```
+
+Static `YLPlugin.presentation(path)` and `readPresentationAsset(path,id)`
+open independently; prefer the AutoCloseable handle for repeated reads.
+`Plugin.checkPresentationToc()` checks index agreement separately.
+See [catalog API](presentation-catalog.md).

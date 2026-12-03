@@ -86,3 +86,8 @@ limit overrides; a host with different capacity policies uses the SDK.
 
 See [the reference](../cli.md), [authoring](Authoring-Plugins.md) and
 [Signing and Encryption](Signing-and-Encryption.md).
+
+## Presentation (0.1.4 development only)
+
+See [presentation commands](../cli.md#presentation-commands-014-development)
+for project-root detection, catalog listing, asset export and TOC agreement.
