@@ -1,13 +1,14 @@
 # Release status
 
-The latest published release is **0.1.2**, licensed under LGPL-3.0-only and
-available on GitHub, npm, PyPI and Maven Central. See [release notes](docs/releases/v0.1.2.md)
-and [verification evidence](docs/test-report.md). Container/profile 1.0 are
-experimental boundaries, not a stable-standard announcement.
+Latest recorded published GitHub/PyPI/Maven release: **0.1.3**. The last recorded
+npm version is **0.1.2**; the 0.1.3 upload failed with E404/write access.
+See [publication evidence](docs/publishing.md#version-013-publication).
 
-The default branch prepares **0.1.3**, with bounded-memory plaintext validation,
-cancellation/Unicode fixes and incremental build versioning. It is not published.
-See the [changelog](CHANGELOG.md) and [performance measurements](docs/performance.md).
+Main develops **0.1.4 — Presentation Update**, still unreleased. The P1 catalog
+foundation was previously verified; new writer, discovery, CLI, language APIs
+and end-to-end tests require final same-commit CI verification.
+See [candidate notes](docs/releases/v0.1.4.md), [release plan](releases/v0.1.4.json)
+and [roadmap](ROADMAP.md). LGPL-3.0-only; container/profile 1.0 and C ABI 1 remain experimental.
 
 Before production use or stable compatibility promises:
 
@@ -28,10 +29,10 @@ WASM/Python execution, a general C runtime-vtable registration ABI, key hardware
 integration, power-loss recovery and YLPkg installation remain separate work.
 No placeholder CLI commands claim these features.
 
-## Next SDK release: 0.1.3
+## Next SDK release: 0.1.4
 
-VERSION and mirrored language metadata describe development 0.1.3. Published
-versions remain immutable. The current fixes preserve container/profile 1.0,
-C ABI version 1 and existing license/package identities. Use the
-[publication sequence](docs/publishing.md) after review; a normal CI run does
-not publish a release or upload registry versions.
+VERSION and mirrored language metadata describe development 0.1.4. Published
+versions remain immutable. Use the [publication sequence](docs/publishing.md):
+a successful core CI run and successful language-libraries run for the same
+commit are both mandatory before GitHub publication. Registry uploads are
+separate authorized operations. No new CI or publication success is claimed.
