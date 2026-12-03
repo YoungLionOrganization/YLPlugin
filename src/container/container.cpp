@@ -649,8 +649,8 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
     for(const auto& r:records) out.write(encode_record(r));
     out.stream.flush(); require(bool(out.stream),Code::io,"builder flush failed");
     // Parse the actual staged bytes before publishing; writer and reader share one contract.
-    Package staged(out.temporary/"package",options.limits);staged.metadata();
-    if(catalog)check_presentation_toc(staged);
+    { Package staged(out.temporary/"package",options.limits);staged.metadata();
+      if(catalog)check_presentation_toc(staged); }
     cancelled(options.cancel);out.publish();
 }
 } // namespace

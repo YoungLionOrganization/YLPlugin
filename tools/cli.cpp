@@ -3,6 +3,7 @@
 
 #include <ylplugin/ylplugin.hpp>
 #include <ylplugin/ylplugin.h>
+#include <ylplugin/presentation.hpp>
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -28,9 +29,9 @@ struct Args {
     std::string command; std::vector<std::string> positional;
     std::map<std::string,std::string> options; std::set<std::string> flags;
     explicit Args(int argc,char** argv) {
-        const std::set<std::string> boolean={"--json","--help","--drop-signature"};
+        const std::set<std::string> boolean={"--json","--help","--drop-signature","--no-presentation"};
         const std::set<std::string> valued={"--manifest","--root","--output","--plan","--compression","--host","--key-file",
-            "--key-id","--public-key","--private-key","--resource","--target","--os","--arch","--abi"};
+            "--key-id","--public-key","--private-key","--resource","--target","--os","--arch","--abi","--project-root","--presentation-plan","--asset"};
         for(int i=1;i<argc;++i) {
             std::string a=argv[i];
             if(boolean.contains(a)) { flags.insert(a); continue; }
@@ -104,11 +105,131 @@ std::vector<Input> plan(const Args& a) {
     }
     return inputs;
 }
+std::string generic_path(const std::filesystem::path& path) {
+    auto u=path.generic_u8string();return {reinterpret_cast<const char*>(u.data()),u.size()};
+}
+std::optional<PresentationCatalog> detect_presentation(const Args& args,std::vector<Input>& inputs) {
+    const auto project=args.option("--project-root"),config=args.option("--presentation-plan");
+    if(args.flags.contains("--no-presentation")) {
+        if(!config.empty())throw Error(Code::invalid_metadata,"--no-presentation conflicts with --presentation-plan");
+        return std::nullopt;
+    }
+    if(project.empty()) {
+        if(!config.empty())throw Error(Code::invalid_metadata,"--presentation-plan requires --project-root");
+        return std::nullopt;
+    }
+    const auto root=std::filesystem::canonical(fs(project));
+    if(!std::filesystem::is_directory(root))throw Error(Code::io,"project root must be a directory");
+    const std::map<std::string,std::vector<std::string>> conventional={
+        {"icon",{"icon.png","icon.webp","icon.jpg","icon.jpeg"}},
+        {"readme",{"README.md","README.txt","README"}},
+        {"license",{"LICENSE","LICENSE.md","LICENSE.txt","LICENCE","COPYING"}},
+        {"contributing",{"CONTRIBUTING.md","CONTRIBUTING.txt","CONTRIBUTING"}},
+        {"security",{"SECURITY.md","SECURITY.txt","SECURITY"}},
+        {"code_of_conduct",{"CODE_OF_CONDUCT.md","CODE_OF_CONDUCT.txt","CODE_OF_CONDUCT"}},
+        {"changelog",{"CHANGELOG.md","CHANGELOG.txt","CHANGELOG"}},
+        {"notice",{"NOTICE","NOTICE.md","NOTICE.txt"}}
+    };
+    Json overrides=Json::object();
+    if(!config.empty())overrides=Json::parse(text(config));
+    if(!overrides.is_object())throw Error(Code::invalid_metadata,"presentation plan must be a role-to-path object");
+    for(auto it=overrides.begin();it!=overrides.end();++it)
+        if(!conventional.contains(it.key()))throw Error(Code::invalid_metadata,"unknown presentation role: "+it.key());
+    auto selected=[&](const std::string& relative,bool required)->std::optional<std::filesystem::path>{
+        if(!safe_path(relative))throw Error(Code::invalid_metadata,"unsafe presentation input path");
+        auto candidate=root/fs(relative),current=root;
+        for(const auto& part:fs(relative)) {
+            current/=part;
+            auto status=std::filesystem::symlink_status(current);
+            if(std::filesystem::is_symlink(status))throw Error(Code::permission,"presentation input symlink rejected");
+            if(!std::filesystem::exists(status)) {
+                if(required)throw Error(Code::io,"explicit presentation input missing: "+relative);
+                return std::nullopt;
+            }
+        }
+        if(!std::filesystem::is_regular_file(candidate))throw Error(Code::permission,"presentation input must be a regular file");
+        return candidate;
+    };
+    PresentationCatalog catalog;catalog.version="1.0";
+    auto add=[&](const std::string& role,const std::string& id,const std::filesystem::path& file) {
+        PresentationAsset asset;asset.role=role;asset.id=id;
+        auto ext=generic_path(file.extension());for(auto& ch:ext)if(ch>='A'&&ch<='Z')ch=static_cast<char>(ch-'A'+'a');
+        if(role=="icon") {
+            if(ext==".png"){asset.format="png";asset.media_type="image/png";}
+            else if(ext==".webp"){asset.format="webp";asset.media_type="image/webp";}
+            else if(ext==".jpg"||ext==".jpeg"){asset.format="jpeg";asset.media_type="image/jpeg";}
+            else throw Error(Code::invalid_metadata,"unsupported presentation icon format");
+        } else {
+            asset.encoding="utf-8";asset.format=ext==".md"?"markdown":"text";
+            asset.media_type=ext==".md"?"text/markdown":"text/plain";
+        }
+        auto it=std::find_if(inputs.begin(),inputs.end(),[&](const Input& in){
+            return std::filesystem::equivalent(in.file,file);
+        });
+        if(it!=inputs.end()) {
+            if(!args.option("--plan").empty()&&(it->compression||!it->key_id.empty()||
+                !it->variant.empty()||it->extraction==2||
+                (it->media!="application/octet-stream"&&it->media!=asset.media_type)))
+                throw Error(Code::invalid_metadata,"explicit resource policy conflicts with presentation");
+            if(!it->variant.empty()||it->extraction==2)throw Error(Code::invalid_metadata,"presentation resource must be public");
+            it->compression=0;it->key_id.clear();it->media=asset.media_type;asset.resource=it->path;
+        } else {
+            Input in;in.file=file;in.media=asset.media_type;
+            in.path="presentation/"+generic_path(std::filesystem::relative(file,root));
+            asset.resource=in.path;inputs.push_back(std::move(in));
+        }
+        catalog.assets.push_back(std::move(asset));
+    };
+    for(const auto& [role,names]:conventional) {
+        std::vector<std::filesystem::path> files;
+        if(overrides.contains(role)) {
+            const auto& value=overrides.at(role);
+            if(value.is_null())continue;
+            if(value.is_string())files.push_back(*selected(value.get<std::string>(),true));
+            else if(value.is_array()) {
+                for(const auto& item:value)files.push_back(*selected(item.get<std::string>(),true));
+                if(files.empty())continue;
+            } else throw Error(Code::invalid_metadata,"presentation override must be a path, array or null");
+        } else {
+            for(const std::string prefix:{"","docs/",".github/"}) {
+                for(const auto& name:names)if(auto file=selected(prefix+name,false)){files.push_back(*file);break;}
+                if(!files.empty())break;
+            }
+            if(role=="license"&&!files.empty()&&files.front().filename()!="COPYING")
+                if(auto companion=selected("COPYING",false))files.push_back(*companion);
+        }
+        for(size_t i=0;i<files.size();++i) {
+            auto id=i?role+"-"+std::to_string(i+1):role;
+            add(role,id,files[i]);
+            if(!i)catalog.primary[role]=id;
+        }
+    }
+    if(catalog.assets.empty())return std::nullopt;
+    return catalog;
+}
+void export_asset(const std::filesystem::path& destination,const Bytes& bytes) {
+    // Use a unique staging directory and publish through a non-replacing hard link.
+    std::array<uint8_t,16> random{};
+    if(RAND_bytes(random.data(),16)!=1)throw Error(Code::io,"RNG failed");
+    auto stage=destination.parent_path()/(".ylplugin-asset-"+hex(random));
+    if(!std::filesystem::create_directory(stage))throw Error(Code::io,"cannot create asset staging");
+    struct Cleanup {std::filesystem::path p;~Cleanup(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{stage};
+    std::filesystem::permissions(stage,std::filesystem::perms::owner_all,std::filesystem::perm_options::replace);
+    auto file=stage/"asset";std::ofstream out(file,std::ios::binary);
+    if(!bytes.empty())out.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
+    out.close();if(!out)throw Error(Code::io,"asset write failed");
+    if(cancellation())throw Error(Code::cancelled,"operation cancelled");
+    std::filesystem::create_hard_link(file,destination);
+}
 void help() {
     std::cout<<"YLPlugin "<<ylp_version()<<" (experimental)\n"
       "ylplugin --version\n"
       "ylplugin metadata FILE [--json] (header + YLSpec only; unverified discovery)\n"
       "ylplugin create --manifest plugin.ylspec (--root resources | --plan resources.json) --output package.ylplugin\n"
+      "  [--project-root DIR [--presentation-plan roles.json] | --no-presentation]\n"
+      "ylplugin presentation FILE [--json]\n"
+      "ylplugin asset FILE --asset ID --output NEW_FILE [--json]\n"
+      "ylplugin presentation-check FILE [--json]\n"
       "ylplugin inspect|list|validate FILE [--json]\n"
       "ylplugin check FILE --host host.json [--target ID] [--os OS --arch ARCH --abi ABI]\n"
       "ylplugin extract FILE --output NEW_DIRECTORY [--resource PATH]\n"
@@ -131,6 +252,16 @@ int run(const Args& a) {
         else std::cout<<metadata;
         return 0;
     }
+    if(a.command=="presentation"||a.command=="asset") {
+        PresentationDiscovery discovery(fs(a.input()),{},{},cancellation);
+        if(a.command=="presentation")print(presentation_json(discovery.catalog()));
+        else {
+            auto bytes=discovery.read(a.required("--asset"),cancellation);
+            export_asset(fs(a.required("--output")),bytes);
+            print({{"status","EXPORTED"},{"integrity_status","HASH_VERIFIED"},{"publisher_status","UNVERIFIED"},{"size",bytes.size()}});
+        }
+        return 0;
+    }
     std::shared_ptr<Secret> secret;auto keys=key_provider(a,secret);
     if(a.command=="create"||a.command=="convert") {
         auto manifest=text(a.required("--manifest"));std::vector<Input> inputs;
@@ -149,12 +280,16 @@ int run(const Args& a) {
             Input in;in.file=fs(file);in.path=resource;in.media="application/x-qt-resource";
             if(keys)in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
         }
-        BuildOptions options;options.keys=keys;options.cancel=cancellation;create(fs(a.required("--output")),manifest,std::move(inputs),options);
+        BuildOptions options;options.keys=keys;options.cancel=cancellation;
+        auto catalog=detect_presentation(a,inputs);
+        if(catalog)create_presented(fs(a.required("--output")),manifest,std::move(inputs),std::move(*catalog),options);
+        else create(fs(a.required("--output")),manifest,std::move(inputs),options);
         print({{"status","CREATED"},{"output",a.required("--output")}});return 0;
     }
     Package p(fs(a.input()));
     if(a.command=="inspect")print(p.inspect());
     else if(a.command=="list")print(p.inspect().at("resources"));
+    else if(a.command=="presentation-check") {check_presentation_toc(p);print({{"status","CATALOG_TOC_CONSISTENT"},{"publisher_status","UNVERIFIED"}});}
     else if(a.command=="validate") {p.validate(keys,cancellation);print({{"status","VALID"},{"signature_status",p.signed_package()?"UNVERIFIED":"UNSIGNED"}});}
     else if(a.command=="verify") {p.verify(trust_provider(a),cancellation);print({{"status","VALID"},{"key_id",p.signing_key_id()}});}
     else if(a.command=="check") {
@@ -177,12 +312,15 @@ int run(const Args& a) {
         if(!std::filesystem::create_directory(root))throw Error(Code::io,"cannot create encryption staging");
         struct Cleanup {std::filesystem::path p;~Cleanup(){std::error_code ec;std::filesystem::remove_all(p,ec);}} cleanup{root};
         std::filesystem::permissions(root,std::filesystem::perms::owner_all,std::filesystem::perm_options::replace);
+        auto catalog=parse_presentation_catalog(p.document());check_presentation_toc(p);
+        std::set<std::string> public_paths;
+        if(catalog)for(const auto& asset:catalog->assets)public_paths.insert(asset.resource);
         std::vector<Input> inputs;size_t i=0;
         for(const auto& r:p.resources()) {
             auto bytes=p.read(r.path,{},cancellation);auto file=root/std::to_string(i++);std::ofstream f(file,std::ios::binary);
             f.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));f.close();if(!f)throw Error(Code::io,"encryption staging write failed");
             Input in;in.path=r.path;in.file=file;in.media=r.media;in.variant=r.variant;in.compression=r.compression;
-            in.extraction=r.extraction;in.alignment=r.alignment;in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
+            in.extraction=r.extraction;in.alignment=r.alignment;if(!public_paths.contains(r.path))in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
         }
         BuildOptions options;options.keys=keys;options.cancel=cancellation;create(fs(a.required("--output")),p.metadata_text(),std::move(inputs),options);
         print({{"status","ENCRYPTED"},{"output",a.required("--output")},{"signature_status","UNSIGNED"}});
