@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <limits>
 #include <set>
+#include <tuple>
 #include <openssl/crypto.h>
 #include <openssl/rand.h>
 #include <zstd.h>
@@ -478,11 +479,81 @@ Json Package::inspect() const {
     catch(const Error& e) { j["profile_status"]=e.code==Code::unsupported_profile?"UNSUPPORTED_PROFILE":"INVALID"; j["profile_error"]=e.what(); }
     return j;
 }
-void create(const std::filesystem::path& output,const std::string& manifest,std::vector<Input> inputs,const BuildOptions& options) {
+namespace {
+using Value = std::unique_ptr<yl_value,decltype(&yl_value_free)>;
+Value own(yl_value* v) {
+    require(v!=nullptr,Code::memory,"cannot allocate presentation metadata");
+    return Value(v,yl_value_free);
+}
+void insert(yl_value* parent,const std::string& key,Value child) {
+    yl_error e{};
+    require(yl_set(parent,key.data(),key.size(),child.get(),&e)==YL_OK,Code::invalid_metadata,e.message);
+    child.release();
+}
+void append(yl_value* parent,Value child) {
+    yl_error e{};
+    require(yl_append(parent,child.get(),&e)==YL_OK,Code::invalid_metadata,e.message);
+    child.release();
+}
+Value copy_value(const yl_value* v) {
+    size_t n=0;
+    switch(yl_value_type(v)) {
+    case YL_STRING: {auto* s=yl_value_text(v,&n);return own(yl_string(s,n));}
+    case YL_INTEGER:return own(yl_integer(yl_value_integer(v)));
+    case YL_FLOAT:return own(yl_float(yl_value_float(v)));
+    case YL_BOOLEAN:return own(yl_boolean(yl_value_boolean(v)));
+    case YL_TEMPORAL: {auto* s=yl_value_text(v,&n);return own(yl_temporal(yl_temporal_kind(v),s,n));}
+    case YL_ARRAY: {auto r=own(yl_new(YL_ARRAY));for(size_t i=0;i<yl_count(v);++i)append(r.get(),copy_value(yl_at(v,i)));return r;}
+    case YL_TABLE: {auto r=own(yl_new(YL_TABLE));for(size_t i=0;i<yl_count(v);++i){auto* k=yl_key(v,i,&n);insert(r.get(),std::string(k,n),copy_value(yl_at(v,i)));}return r;}
+    }
+    fail(Code::invalid_metadata,"unknown YLSpec value type");
+}
+Value json_value(const Json& j) {
+    if(j.is_string()){auto s=j.get<std::string>();return own(yl_string(s.data(),s.size()));}
+    if(j.is_number_integer()){
+        require(!j.is_number_unsigned()||j.get<uint64_t>()<=INT64_MAX,Code::resource_limit,"presentation position exceeds signed-64");
+        return own(yl_integer(j.get<int64_t>()));
+    }
+    if(j.is_array()){auto r=own(yl_new(YL_ARRAY));for(const auto& item:j)append(r.get(),json_value(item));return r;}
+    require(j.is_object(),Code::invalid_metadata,"invalid presentation metadata");
+    auto r=own(yl_new(YL_TABLE));for(auto it=j.begin();it!=j.end();++it)insert(r.get(),it.key(),json_value(it.value()));return r;
+}
+Document catalog_document(const yl_document* original,const PresentationCatalog& catalog,const Limits& limits) {
+    constexpr const char* ns="xyz.younglion.ylplugin.presentation";
+    auto root=own(yl_new(YL_TABLE)),extensions=own(yl_new(YL_TABLE));
+    const auto* old=yl_root(original);
+    for(size_t i=0;i<yl_count(old);++i) {
+        size_t n=0;auto* k=yl_key(old,i,&n);std::string key(k,n);
+        const auto* v=yl_at(old,i);
+        if(key!="extensions")insert(root.get(),key,copy_value(v));
+        else {
+            require(yl_value_type(v)==YL_TABLE,Code::invalid_metadata,"extensions must be a table");
+            for(size_t j=0;j<yl_count(v);++j) {
+                auto* ek=yl_key(v,j,&n);std::string name(ek,n);
+                if(name!=ns)insert(extensions.get(),name,copy_value(yl_at(v,j)));
+            }
+        }
+    }
+    insert(extensions.get(),ns,json_value(presentation_json(catalog).at("catalog")));
+    insert(root.get(),"extensions",std::move(extensions));
+    require(limits.metadata<=SIZE_MAX,Code::resource_limit,"metadata limit exceeds address space");
+    auto yl_limits=yl_default_limits();yl_limits.max_document_bytes=static_cast<size_t>(limits.metadata);
+    yl_document* raw=nullptr;yl_error e{};
+    require(yl_document_create(root.get(),&yl_limits,&raw,&e)==YL_OK,Code::invalid_metadata,e.message);
+    root.release();return Document(raw);
+}
+Bytes pack_frame(const yl_document* doc) {
+    YlBuffer frame;yl_error e{};
+    require(yl_pack(doc,&frame.value,&e)==YL_OK,Code::invalid_metadata,e.message);
+    return {frame.value.data,frame.value.data+frame.value.size};
+}
+void create_impl(const std::filesystem::path& output,const std::string& manifest,std::vector<Input> inputs,
+                 const BuildOptions& options,std::optional<PresentationCatalog> requested) {
     auto doc=parse_manifest(manifest,options.limits.metadata); auto meta=validate_profile(doc.get());
-    YlBuffer frame; yl_error e{};
-    require(yl_pack(doc.get(),&frame.value,&e)==YL_OK,Code::invalid_metadata,e.message);
-    Bytes metadata(frame.value.data,frame.value.data+frame.value.size);
+    auto declared=parse_presentation_catalog(doc.get());
+    require(!requested||!declared,Code::invalid_metadata,"generated presentation catalog conflicts with existing declaration");
+    auto catalog=requested?std::move(requested):std::move(declared);
+    Bytes metadata=pack_frame(doc.get());
     std::sort(inputs.begin(),inputs.end(),[](const Input& a,const Input& b){return a.path<b.path;});
     require(inputs.size()<=options.limits.records,Code::resource_limit,"too many resources");
     std::vector<Resource> records; uint64_t toc_length=0;
@@ -493,23 +564,80 @@ void create(const std::filesystem::path& output,const std::string& manifest,std:
         toc_length+=encode_record(r).size(); require(toc_length<=options.limits.toc,Code::resource_limit,"TOC limit"); records.push_back(std::move(r));
     }
     paths(records); references(meta,records);
-    auto toc_offset=align(128+metadata.size(),8),payload_offset=align(toc_offset+toc_length,8);
-    Output out(output); out.write(Bytes(128)); out.write(metadata); out.pad(8); out.write(Bytes(static_cast<size_t>(toc_length))); out.pad(8);
+    Output out(output);
     uint64_t flags=0,total=0;
-    for(size_t i=0;i<inputs.size();++i) {
-        cancelled(options.cancel); auto& r=records[i]; auto raw=file_bytes(inputs[i].file,options.limits.record);
-        r.size=raw.size(); require(r.size<=options.limits.total-total,Code::resource_limit,"aggregate plaintext limit"); total+=r.size;
-        auto hash=sha256(raw); std::copy(hash.begin(),hash.end(),r.hash.begin()); Bytes stored;
+    auto encode_input=[&](size_t i) {
+        cancelled(options.cancel);auto& r=records[i];auto raw=file_bytes(inputs[i].file,options.limits.record);
+        r.size=raw.size();require(r.size<=options.limits.total-total,Code::resource_limit,"aggregate plaintext limit");total+=r.size;
+        auto hash=sha256(raw);std::copy(hash.begin(),hash.end(),r.hash.begin());Bytes stored;
         if(r.compression) {
-            flags|=1; stored.resize(ZSTD_compressBound(raw.size()));
+            flags|=1;stored.resize(ZSTD_compressBound(raw.size()));
             auto n=ZSTD_compress(stored.data(),stored.size(),raw.data(),raw.size(),3);
-            require(!ZSTD_isError(n),Code::integrity,"Zstd compression failed"); stored.resize(n);
+            require(!ZSTD_isError(n),Code::integrity,"Zstd compression failed");stored.resize(n);
             require(r.size<=1024*1024 || (stored.size()>0&&(r.size-1024*1024-1)/stored.size()<options.limits.ratio),Code::resource_limit,"build exceeds decompression ratio policy");
         } else stored=std::move(raw);
         require(stored.size()<=options.limits.record,Code::resource_limit,"stored record limit");
-        out.pad(r.alignment); r.offset=out.position(); r.stored=stored.size();
+        r.stored=stored.size();return stored;
+    };
+    if(catalog) {
+        // Snapshot the encoded resource bytes before calculating metadata locations.
+        // Encryption waits until the final offsets are known (AAD covers the record).
+        std::sort(catalog->assets.begin(),catalog->assets.end(),[](const auto& a,const auto& b){
+            return std::tie(a.role,a.id)<std::tie(b.role,b.id);
+        });
+        for(const auto& a:catalog->assets) {
+            auto r=std::find_if(records.begin(),records.end(),[&](const auto& item){return item.path==a.resource;});
+            require(r!=records.end(),Code::invalid_metadata,"presentation resource missing");
+            require(!r->compression&&!r->encryption&&r->variant.empty()&&r->extraction!=2&&r->media==a.media_type,
+                    Code::invalid_metadata,"presentation resource must be public store data with matching media");
+        }
+        for(size_t i=0;i<inputs.size();++i) {
+            auto stored=encode_input(i);
+            std::ofstream f(out.temporary/("resource-"+std::to_string(i)),std::ios::binary);
+            if(!stored.empty())f.write(reinterpret_cast<const char*>(stored.data()),static_cast<std::streamsize>(stored.size()));
+            f.close();require(bool(f),Code::io,"resource snapshot write failed");
+        }
+        for(auto& a:catalog->assets) {
+            const auto& r=*std::find_if(records.begin(),records.end(),[&](const auto& item){return item.path==a.resource;});
+            a.length=r.size;a.hash=r.hash;a.offset=0;
+        }
+        // Absolute offsets affect the canonical metadata length. Starting with
+        // zero locators makes decimal-width growth monotone; cap iterations.
+        auto next=pack_frame(catalog_document(doc.get(),*catalog,options.limits).get());
+        bool stable=false;
+        for(size_t pass=0;pass<64;++pass) {
+            cancelled(options.cancel);
+            auto pos=align(align(128+next.size(),8)+toc_length,8);
+            for(auto& r:records) {
+                r.offset=align(pos,r.alignment);
+                require(r.stored<=UINT64_MAX-r.offset,Code::resource_limit,"resource layout overflow");
+                pos=r.offset+r.stored;
+            }
+            for(auto& a:catalog->assets) {
+                const auto& r=*std::find_if(records.begin(),records.end(),[&](const auto& item){return item.path==a.resource;});
+                a.offset=r.offset;
+            }
+            auto candidate=catalog_document(doc.get(),*catalog,options.limits);
+            auto frame=pack_frame(candidate.get());
+            if(frame.size()==next.size()) {
+                parse_presentation_catalog(candidate.get());
+                metadata=std::move(frame);stable=true;break;
+            }
+            require(frame.size()>=next.size(),Code::invalid_metadata,"nonmonotone presentation layout");
+            next=std::move(frame);
+        }
+        require(stable,Code::resource_limit,"presentation layout did not converge");
+    }
+    auto toc_offset=align(128+metadata.size(),8),payload_offset=align(toc_offset+toc_length,8);
+    out.write(Bytes(128));out.write(metadata);out.pad(8);out.write(Bytes(static_cast<size_t>(toc_length)));out.pad(8);
+    for(size_t i=0;i<inputs.size();++i) {
+        cancelled(options.cancel);auto& r=records[i];
+        auto stored=catalog?file_bytes(out.temporary/("resource-"+std::to_string(i)),options.limits.record):encode_input(i);
+        out.pad(r.alignment);
+        if(catalog)require(r.offset==out.position()&&r.stored==stored.size(),Code::integrity,"presentation layout changed");
+        r.offset=out.position();r.stored=stored.size();
         if(r.encryption) {
-            flags|=2; KeyGuard key;
+            flags|=2;KeyGuard key;
             require(options.keys&&options.keys(r.key_id,key.value),Code::needs_license,"encryption key unavailable");
             require(RAND_bytes(r.nonce.data(),static_cast<int>(r.nonce.size()))==1,Code::integrity,"nonce generation failed");
             stored=crypt(true,stored,encode_record(r),key.value,r);
@@ -521,7 +649,17 @@ void create(const std::filesystem::path& output,const std::string& manifest,std:
     for(const auto& r:records) out.write(encode_record(r));
     out.stream.flush(); require(bool(out.stream),Code::io,"builder flush failed");
     // Parse the actual staged bytes before publishing; writer and reader share one contract.
-    Package(out.temporary/"package",options.limits).metadata(); cancelled(options.cancel); out.publish();
+    Package staged(out.temporary/"package",options.limits);staged.metadata();
+    if(catalog)check_presentation_toc(staged);
+    cancelled(options.cancel);out.publish();
+}
+} // namespace
+void create(const std::filesystem::path& output,const std::string& manifest,std::vector<Input> inputs,const BuildOptions& options) {
+    create_impl(output,manifest,std::move(inputs),options,std::nullopt);
+}
+void create_presented(const std::filesystem::path& output,const std::string& manifest,std::vector<Input> inputs,
+                      PresentationCatalog catalog,const BuildOptions& options) {
+    create_impl(output,manifest,std::move(inputs),options,std::move(catalog));
 }
 void sign(const std::filesystem::path& input,const std::filesystem::path& output,const std::string& key_id,std::span<const uint8_t> pem,const Cancel& cancel) {
     require(!key_id.empty()&&key_id.size()<=31&&safe_path(key_id)&&key_id.find('/')==std::string::npos,Code::invalid_signature,"signing key ID must be a portable identifier of 1..31 bytes");
