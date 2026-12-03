@@ -42,8 +42,15 @@ struct Busy {
     ~Busy(){if(handle)handle->busy=false;}
 };
 }
-Handle::Handle(const std::string& name,const Json& limits):package(std::make_unique<Package>(path(name),limits_from(limits))) {}
-void close(Handle* h) {check(h&&!h->busy,"cannot close a package during a callback");h->package.reset();}
+Handle::Handle(const std::string& name,const Json& limits) {
+    if(limits.contains("presentation")) {
+        check(limits.size()==1&&limits.at("presentation").is_object(),"invalid presentation open options");
+        const auto& config=limits.at("presentation");
+        presentation=std::make_unique<PresentationDiscovery>(path(name),limits_from(config.value("limits",Json::object())),
+            presentation_limits_from(config.value("presentationLimits",Json::object())));
+    } else package=std::make_unique<Package>(path(name),limits_from(limits));
+}
+void close(Handle* h) {check(h&&!h->busy,"cannot close a handle during a callback");h->package.reset();h->presentation.reset();}
 Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const uint8_t> binary,const Callbacks& cb) {
     Busy busy(h);
     if(op=="version")return std::string(ylp_version());
@@ -74,7 +81,13 @@ Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const u
     if(op=="sign") {
         sign(path(args.at("input").get<std::string>()),path(args.at("output").get<std::string>()),args.at("keyId").get<std::string>(),binary,cb.cancel);return {};
     }
+    if(op=="presentationCatalog"||op=="presentationRead") {
+        check(h&&h->presentation,"presentation handle is closed");
+        if(op=="presentationCatalog")return presentation_json(h->presentation->catalog());
+        return h->presentation->read(args.at("id").get<std::string>(),cb.cancel);
+    }
     check(h&&h->package,"package is closed");auto& p=*h->package;
+    if(op=="presentationCheckToc"){check_presentation_toc(p,presentation_limits_from(args.value("presentationLimits",Json::object())));return {};}
     if(op=="metadata")return p.metadata_text();
     if(op=="inspect")return p.inspect();
     if(op=="targets") {

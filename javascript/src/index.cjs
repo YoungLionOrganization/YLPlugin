@@ -51,6 +51,7 @@ class Package {
   close() { if (this.#handle) { native().close(this.#handle); this.#handle = undefined; } }
   get metadata() { return this.#call('metadata'); }
   inspect() { return this.#call('inspect'); }
+  checkPresentationToc(presentationLimits = {}) { this.#call('presentationCheckToc', {presentationLimits}); }
   get targets() { return this.#call('targets'); }
   get entrypoints() { return this.#call('entrypoints'); }
   permissionBytes(target, {optional = false} = {}) { return this.#call('permissionBytes', {target, optional}); }
@@ -60,6 +61,19 @@ class Package {
   verify(trust, options = {}) { this.#call('verify', {}, {...options, trust}); }
   check(host, options) { return this.#call('check', {host}, options); }
   extract(destination, paths = [], options) { this.#call('extract', {destination, paths}, options); }
+}
+class Presentation {
+  #handle;
+  constructor(path, limits = {}, presentationLimits = {}) {
+    this.#handle = native().open(path, encode({presentation: {limits, presentationLimits}}));
+  }
+  #call(op, args, options) {
+    if (!this.#handle) throw new Error('Presentation is closed');
+    return call(this.#handle, op, args, options);
+  }
+  get catalog() { return this.#call('presentationCatalog'); }
+  read(id, options) { return this.#call('presentationRead', {id}, options); }
+  close() { if (this.#handle) { native().close(this.#handle); this.#handle = undefined; } }
 }
 function create(output, manifest, resources, options) { call(null, 'create', {output, manifest, resources}, options); }
 function readMetadata(path, limits = {}) { return call(null, 'readMetadata', {path, limits}); }
@@ -74,4 +88,4 @@ function sign(input, output, keyId, privatePem, options) {
   try { call(null, 'sign', {input, output, keyId}, options, secret); }
   finally { secret.fill(0); }
 }
-module.exports = {Package, create, sign, readMetadata, presentation, readPresentationAsset, version: metadata.version};
+module.exports = {Package, Presentation, create, sign, readMetadata, presentation, readPresentationAsset, version: metadata.version};

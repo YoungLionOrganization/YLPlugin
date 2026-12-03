@@ -35,6 +35,8 @@ public final class Plugin implements AutoCloseable {
     public byte[] permissionBytes(int target, boolean optional) { return (byte[])call("permissionBytes", Map.of("target", target, "optional", optional), null, null, null); }
     public byte[] read(String path, KeyProvider keys, Cancellation cancel) { return (byte[])call("read", Map.of("path", path), keys, null, cancel); }
     public byte[] readSlice(String path, long offset, long count) { return (byte[])call("slice", Map.of("path", path, "offset", offset, "count", count), null, null, null); }
+    public void checkPresentationToc() { checkPresentationToc(Map.of()); }
+    public void checkPresentationToc(Map<String, ?> limits) { call("presentationCheckToc", Map.of("presentationLimits", limits), null, null, null); }
     public void validate() { validate(null, null); }
     public void validate(KeyProvider keys, Cancellation cancel) { call("validate", Map.of(), keys, null, cancel); }
     public void verify(KeyProvider trust) { call("verify", Map.of(), null, trust, null); }

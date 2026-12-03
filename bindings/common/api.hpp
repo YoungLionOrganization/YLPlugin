@@ -3,11 +3,13 @@
 
 #pragma once
 #include <ylplugin/ylplugin.hpp>
+#include <ylplugin/presentation.hpp>
 #include <variant>
 
 namespace ylp::binding {
 struct Handle {
     std::unique_ptr<Package> package;
+    std::unique_ptr<PresentationDiscovery> presentation;
     bool busy=false;
     explicit Handle(const std::string& path, const Json& limits);
 };

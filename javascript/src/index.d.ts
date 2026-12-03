@@ -20,6 +20,7 @@ export class Package {
   close(): void;
   readonly metadata: string;
   inspect(): Inspection;
+  checkPresentationToc(presentationLimits?: PresentationLimits): void;
   readonly targets: Target[];
   readonly entrypoints: Entrypoint[];
   permissionBytes(target: number, options?: {optional?: boolean}): Buffer;
@@ -36,6 +37,12 @@ export function readMetadata(path: string, limits?: Limits): string;
 export interface PresentationLimits { entries?: Integer; text?: Integer; icon?: Integer; total?: Integer; }
 export interface PresentationAsset { id: string; role: string; resource: string; media_type: string; format: string; encoding?: string; offset: Integer; length: Integer; sha256: string; }
 export interface PresentationCatalog { version: string; primary: Record<string, string>; assets: PresentationAsset[]; }
+export class Presentation {
+  constructor(path: string, limits?: Limits, presentationLimits?: PresentationLimits);
+  readonly catalog: PresentationDiscovery;
+  read(id: string, options?: Options): Buffer;
+  close(): void;
+}
 export interface PresentationDiscovery { scope: 'presentation-catalog'; integrity_status: 'UNVERIFIED'; catalog: PresentationCatalog | null; }
 /** Exact metadata read; no publisher authentication or TOC scan. */
 export function presentation(path: string, limits?: Limits, presentationLimits?: PresentationLimits, options?: Options): PresentationDiscovery;
@@ -43,5 +50,5 @@ export function presentation(path: string, limits?: Limits, presentationLimits?:
 export function readPresentationAsset(path: string, id: string, limits?: Limits, presentationLimits?: PresentationLimits, options?: Options): Buffer;
 export function sign(input: string, output: string, keyId: string, privatePem: Uint8Array, options?: Options): void;
 export const version: string;
-declare const sdk: {Package: typeof Package; create: typeof create; sign: typeof sign; readMetadata: typeof readMetadata; presentation: typeof presentation; readPresentationAsset: typeof readPresentationAsset; version: string};
+declare const sdk: {Package: typeof Package; Presentation: typeof Presentation; create: typeof create; sign: typeof sign; readMetadata: typeof readMetadata; presentation: typeof presentation; readPresentationAsset: typeof readPresentationAsset; version: string};
 export default sdk;

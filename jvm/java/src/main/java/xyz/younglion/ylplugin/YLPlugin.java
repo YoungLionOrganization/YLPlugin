@@ -15,6 +15,10 @@ public final class YLPlugin {
     public static String readMetadata(String path, Map<String, ?> limits) {
         return (String)Native.invoke(0, "readMetadata", Json.encode(Map.of("path", path, "limits", limits)), null, null, null, null);
     }
+    public static Presentation openPresentation(String path) { return openPresentation(path, Map.of(), Map.of()); }
+    public static Presentation openPresentation(String path, Map<String, ?> limits, Map<String, ?> presentationLimits) {
+        return new Presentation(path, limits, presentationLimits);
+    }
     /** Metadata-only catalog discovery; descriptors are not publisher-authenticated. */
     public static Map<String, Object> presentation(String path) { return presentation(path, Map.of(), Map.of(), null); }
     @SuppressWarnings("unchecked")

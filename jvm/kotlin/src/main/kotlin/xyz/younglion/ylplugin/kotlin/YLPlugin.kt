@@ -4,6 +4,7 @@
 package xyz.younglion.ylplugin.kotlin
 
 import xyz.younglion.ylplugin.Plugin
+import xyz.younglion.ylplugin.Presentation
 import xyz.younglion.ylplugin.YLPlugin
 import java.nio.file.Path
 import java.nio.charset.StandardCharsets
@@ -17,5 +18,8 @@ fun Plugin.isSupported(host: Map<String, Any>): Boolean = check(host)["status"] 
 fun readMetadata(path: Path): String = YLPlugin.readMetadata(path.toString())
 
 /** Lists descriptors without reading asset bodies; publisher remains unverified. */
-fun presentation(path: Path): Map<String, Any> = YLPlugin.presentation(path.toString())
+fun presentation(path: Path): Map<String, Any?> = YLPlugin.presentation(path.toString())
 fun readPresentationAsset(path: Path, id: String): ByteArray = YLPlugin.readPresentationAsset(path.toString(), id)
+
+/** Keeps one native discovery snapshot open for multiple explicit asset reads. */
+fun <T> openPresentation(path: Path, block: (Presentation) -> T): T = YLPlugin.openPresentation(path.toString()).use(block)
