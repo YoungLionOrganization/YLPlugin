@@ -158,7 +158,8 @@ Package::Package(uint64_t size,std::function<void(uint64_t,std::span<uint8_t>)> 
     require(bool(reader),Code::io,"reader callback required");
     impl_=std::make_shared<Impl>(); impl_->size=size; impl_->reader=std::move(reader); impl_->limits=limits; impl_->parse();
 }
-std::string read_metadata(uint64_t size,std::function<void(uint64_t,std::span<uint8_t>)> reader,Limits limits) {
+namespace {
+Document read_metadata_document(uint64_t size,const PresentationReader& reader,Limits limits,Bytes* header_out=nullptr) {
     require(bool(reader),Code::io,"reader callback required");
     require(size>=128,Code::invalid_container,"truncated container header");
     Bytes header(128);reader(0,header);
@@ -190,7 +191,14 @@ std::string read_metadata(uint64_t size,std::function<void(uint64_t,std::span<ui
     if(context.error)std::rethrow_exception(context.error);
     require(status==YL_OK,status==YL_LIMIT?Code::resource_limit:Code::invalid_metadata,error.message);
     require(consumed==length,Code::invalid_container,"metadata locator must describe exactly one frame");
-    YlBuffer text;require(yl_dump(document.get(),&text.value,&error)==YL_OK,Code::invalid_metadata,error.message);
+    if(header_out)*header_out=std::move(header);
+    return document;
+}
+}
+std::string read_metadata(uint64_t size,std::function<void(uint64_t,std::span<uint8_t>)> reader,Limits limits) {
+    auto document=read_metadata_document(size,reader,limits);
+    YlBuffer text;yl_error error{};
+    require(yl_dump(document.get(),&text.value,&error)==YL_OK,Code::invalid_metadata,error.message);
     return {reinterpret_cast<const char*>(text.value.data),text.value.size};
 }
 namespace {
@@ -250,10 +258,9 @@ PresentationDiscovery::PresentationDiscovery(uint64_t size,PresentationReader re
     :reader_(std::move(reader)) {
     cancelled(cancel); require(bool(reader_),Code::io,"reader callback required");
     Bytes header;
-    auto manifest=read_metadata(size,[&](uint64_t offset,std::span<uint8_t> out){
+    auto doc=read_metadata_document(size,[&](uint64_t offset,std::span<uint8_t> out){
         cancelled(cancel);reader_(offset,out);cancelled(cancel);
-        if(offset==0&&out.size()==128)header.assign(out.begin(),out.end());
-    },limits);
+    },limits,&header);
     const auto flags=get(header,16,8),mo=get(header,32,8),ml=get(header,40,8),
         to=get(header,48,8),tl=get(header,56,8),count=get(header,64,8),
         po=get(header,72,8),pl=get(header,80,8),so=get(header,88,8),sl=get(header,96,8);
@@ -264,7 +271,6 @@ PresentationDiscovery::PresentationDiscovery(uint64_t size,PresentationReader re
     if(flags&4)require(fits(so,sl)&&sl==128&&so==po+pl&&sl==size-so,
                        Code::invalid_container,"invalid signature region");
     else require(so==0&&sl==0&&pl==size-po,Code::invalid_container,"unexpected trailing bytes");
-    auto doc=parse_manifest(manifest,limits.metadata);
     catalog_=parse_presentation_catalog(doc.get(),presentation);
     if(catalog_)for(const auto& asset:catalog_->assets) {
         require(asset.offset>=po&&asset.offset<=po+pl&&asset.length<=po+pl-asset.offset,
@@ -284,7 +290,9 @@ Bytes PresentationDiscovery::read(const std::string& id,const Cancel& cancel) co
         reader_(asset->offset+pos,std::span(data).subspan(pos,count));pos+=count;
     }
     cancelled(cancel);
-    require(hex(sha256(data))==hex(asset->hash),Code::integrity,"presentation asset hash mismatch");
+    const auto hash=sha256(data);
+    require(std::equal(hash.begin(),hash.end(),asset->hash.begin(),asset->hash.end()),Code::integrity,"presentation asset hash mismatch");
+    validate_presentation_bytes(*asset,data);
     cancelled(cancel);return data;
 }
 void Package::Impl::parse() {
@@ -591,8 +599,18 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
             require(!r->compression&&!r->encryption&&r->variant.empty()&&r->extraction!=2&&r->media==a.media_type,
                     Code::invalid_metadata,"presentation resource must be public store data with matching media");
         }
+        const PresentationLimits presentation_limits;
+        require(catalog->assets.size()<=presentation_limits.entries,Code::resource_limit,"presentation entry limit exceeded");
+        uint64_t preview_total=0;
         for(size_t i=0;i<inputs.size();++i) {
             auto stored=encode_input(i);
+            for(const auto& asset:catalog->assets)if(asset.resource==records[i].path) {
+                require(stored.size()<=(asset.role=="icon"?presentation_limits.icon:presentation_limits.text),
+                        Code::resource_limit,"presentation asset limit exceeded");
+                require(stored.size()<=presentation_limits.total-preview_total,Code::resource_limit,"presentation aggregate limit exceeded");
+                preview_total+=stored.size();
+                validate_presentation_bytes(asset,stored);
+            }
             std::ofstream f(out.temporary/("resource-"+std::to_string(i)),std::ios::binary);
             if(!stored.empty())f.write(reinterpret_cast<const char*>(stored.data()),static_cast<std::streamsize>(stored.size()));
             f.close();require(bool(f),Code::io,"resource snapshot write failed");

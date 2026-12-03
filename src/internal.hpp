@@ -8,6 +8,8 @@
 #include <openssl/evp.h>
 
 namespace ylp {
+struct PresentationAsset;
+void validate_presentation_bytes(const PresentationAsset&, std::span<const uint8_t>);
 [[noreturn]] inline void fail(Code c, const std::string& m) { throw Error(c,m); }
 inline void require(bool b, Code c, const std::string& m) { if(!b) fail(c,m); }
 inline void cancelled(const Cancel& c) { if(c && c()) fail(Code::cancelled,"operation cancelled"); }

@@ -133,6 +133,37 @@ std::optional<PresentationCatalog> parse_presentation_catalog(const yl_document*
     }
     return catalog;
 }
+void validate_presentation_bytes(const PresentationAsset& asset,std::span<const uint8_t> data) {
+    if(asset.role=="icon") {
+        static constexpr std::array<uint8_t,8> png{137,80,78,71,13,10,26,10};
+        bool valid=false;
+        if(asset.format=="png")valid=data.size()>=png.size()&&std::equal(png.begin(),png.end(),data.begin());
+        else if(asset.format=="webp")valid=data.size()>=12&&std::memcmp(data.data(),"RIFF",4)==0&&std::memcmp(data.data()+8,"WEBP",4)==0;
+        else if(asset.format=="jpeg")valid=data.size()>=3&&data[0]==0xff&&data[1]==0xd8&&data[2]==0xff;
+        require(valid,Code::invalid_metadata,"presentation icon signature does not match format");
+        return; // No decoding, dimensions or image-safety guarantee.
+    }
+    require(asset.encoding=="utf-8",Code::invalid_metadata,"unsupported presentation encoding");
+    for(size_t i=0;i<data.size();) {
+        const auto lead=data[i++];
+        if(lead<0x80) {
+            require(lead!=0,Code::invalid_metadata,"NUL in presentation document");
+            continue;
+        }
+        unsigned count=0;uint32_t code=0,minimum=0;
+        if(lead>=0xc2&&lead<=0xdf){count=1;code=lead&0x1fu;minimum=0x80;}
+        else if(lead>=0xe0&&lead<=0xef){count=2;code=lead&0x0fu;minimum=0x800;}
+        else if(lead>=0xf0&&lead<=0xf4){count=3;code=lead&0x07u;minimum=0x10000;}
+        else fail(Code::invalid_metadata,"invalid presentation UTF-8 lead byte");
+        require(count<=data.size()-i,Code::invalid_metadata,"truncated presentation UTF-8");
+        for(unsigned j=0;j<count;++j) {
+            auto next=data[i++];require((next&0xc0)==0x80,Code::invalid_metadata,"invalid presentation UTF-8 continuation");
+            code=(code<<6)|(next&0x3fu);
+        }
+        require(code>=minimum&&code<=0x10ffff&&!(code>=0xd800&&code<=0xdfff),
+                Code::invalid_metadata,"invalid presentation UTF-8 scalar");
+    }
+}
 void check_presentation_toc(const Package& package,const PresentationLimits& limits) {
     auto catalog=parse_presentation_catalog(package.document(),limits);
     if(!catalog)return;
