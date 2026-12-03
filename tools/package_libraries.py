@@ -44,6 +44,11 @@ with tempfile.TemporaryDirectory(prefix='ylplugin-npm-install-') as temporary:
     subprocess.run(['npm','exec','--','ylplugin','validate',str(root/'examples/artifacts/data.ylplugin')],cwd=installed,env=env,check=True)
     script="const sdk=require('@younglionorganization/ylplugin');if(!sdk.readMetadata(process.argv[1]).includes('xyz.example'))process.exit(1)"
     subprocess.run(['node','-e',script,str(root/'examples/artifacts/data.ylplugin')],cwd=installed,env=env,check=True)
+    project=installed/'preview-project';project.mkdir();(project/'README.md').write_text('# npm preview',encoding='utf-8')
+    presented=installed/'presented.ylplugin'
+    subprocess.run(['npm','exec','--','ylplugin','create','--root',str(root/'examples/data'),'--manifest',str(root/'examples/data/plugin.ylspec'),'--project-root',str(project),'--output',str(presented)],cwd=installed,env=env,check=True)
+    script="const sdk=require('@younglionorganization/ylplugin');if(sdk.readPresentationAsset(process.argv[1],'readme').toString()!=='# npm preview')process.exit(1)"
+    subprocess.run(['node','-e',script,str(presented)],cwd=installed,env=env,check=True)
 subprocess.run(['gradle','-p',str(root/'jvm'),'publishAllPublicationsToStagingRepository',':java:smokeTest',':kotlin:smokeTest','--no-daemon'],check=True)
 repository=root/'jvm/build/maven-repository'
 with zipfile.ZipFile(args.output/f'ylplugin-jvm-{version}.zip','w',zipfile.ZIP_DEFLATED) as bundle:

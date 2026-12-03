@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes, generateKeyPairSync} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
-import {Package, create, sign, version, readMetadata} from '@younglionorganization/ylplugin';
+import {Package, create, sign, version, readMetadata, presentation, readPresentationAsset} from '@younglionorganization/ylplugin';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const fixture = join(root, 'examples/artifacts/data.ylplugin');
@@ -127,4 +127,23 @@ test('filesystem paths reject lone surrogates without opening a replacement file
     finally { built.close(); }
     assert.throws(() => new Package(join(work, '\uFFFD-missing.ylplugin')), code(5));
   } finally { rmSync(work, {recursive: true, force: true}); }
+});
+
+test('presentation assets through ESM and CommonJS', () => {
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'ylplugin-preview-')));
+  try {
+    const bytes = Buffer.from('# Read me\n'), readme = join(work, 'README.md'), output = join(work, 'presented');
+    writeFileSync(readme, bytes);
+    create(output, manifest + "\n[extensions.\"xyz.younglion.ylplugin.presentation\"]\nversion = \"1.0\"\n[[extensions.\"xyz.younglion.ylplugin.presentation\".assets]]\nid = \"readme\"\nrole = \"readme\"\nresource = \"README.md\"\nmedia_type = \"text/markdown\"\nformat = \"markdown\"\nencoding = \"utf-8\"\noffset = 0\nlength = 0\nsha256 = \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"\n", [resource, {path:'README.md',file:readme,media:'text/markdown',alignment:4096}]);
+    const discovery = presentation(output);
+    assert.equal(discovery.integrity_status, 'UNVERIFIED');
+    assert.equal(discovery.catalog.assets[0].id, 'readme');
+    assert.deepEqual(readPresentationAsset(output, 'readme'), bytes);
+    const cjs = createRequire(import.meta.url)('@younglionorganization/ylplugin');
+    assert.deepEqual(cjs.readPresentationAsset(output, 'readme'), bytes);
+    assert.equal(presentation(fixture).catalog, null);
+    assert.throws(() => readPresentationAsset(output, 'missing'), code(3));
+    assert.throws(() => readPresentationAsset(output, 'readme', {}, {}, {cancel: () => true}), code(10));
+    assert.throws(() => presentation(output, {}, {text:1}), code(4));
+  } finally { rmSync(work, {recursive:true,force:true}); }
 });

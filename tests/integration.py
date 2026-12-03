@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "bindings/python"))
-from ylplugin import Library, Error
+from ylplugin import Library, Error, PresentationLimits
 
 CLI, NATIVE = sys.argv[1:3]
 checks = 0
@@ -110,6 +110,114 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     (resources / "game.rcc").write_bytes(fixture.read_bytes())
     run("create", "--root", resources, "--manifest", ROOT / "examples/plugin.ylspec", "--output", work / "root-built", "--compression", "zstd", "--json")
     assert (work / "root-built").read_bytes() == output.read_bytes(), "RCC must not be double-compressed"
+    # Presentation discovery: no implicit body reads, no TOC/signature access.
+    project = work / "project"
+    project.mkdir()
+    readme = b"# Plugin overview\n"
+    (project / "README.md").write_bytes(readme)
+    (project / "LICENSE").write_bytes(b"Test license")
+    (project / "COPYING").write_bytes(b"Test companion")
+    (project / "SECURITY.md").write_bytes(b"")
+    (project / "icon.png").write_bytes(bytes.fromhex("89504e470d0a1a0a"))
+    presented = work / "presented.ylplugin"
+    create_args = ["create", "--root", resources, "--manifest", ROOT / "examples/plugin.ylspec",
+                   "--project-root", project, "--compression", "zstd"]
+    run(*create_args, "--output", presented)
+    run(*create_args, "--output", work / "presented-again")
+    assert presented.read_bytes() == (work / "presented-again").read_bytes()
+    report = json.loads(run("presentation", presented, "--json").stdout)
+    assert report["integrity_status"] == "UNVERIFIED"
+    catalog = report["catalog"]
+    assert set(catalog["primary"]) == {"readme", "license", "security", "icon"}
+    assert len(catalog["assets"]) == 5
+    run("presentation-check", presented)
+    run("asset", presented, "--asset", "readme", "--output", work / "preview.md")
+    assert (work / "preview.md").read_bytes() == readme
+    run("asset", presented, "--asset", "readme", "--output", work / "preview.md", expected=3)
+    with library.presentation(presented) as preview:
+        assert preview.catalog == report
+        assert preview.read("readme") == readme
+        assert preview.read("security") == b""
+        rejected(lambda: preview.read("missing"), 3)
+        rejected(lambda: preview.read("security", cancel=lambda: True), 10)
+    with library.open(presented) as package:
+        package.check_presentation_toc()
+        package.validate()
+    rejected(lambda: library.presentation(presented, presentation_limits=PresentationLimits(text=1)), 4)
+    with library.presentation(output) as legacy:
+        assert legacy.catalog["catalog"] is None
+    raw = bytearray(presented.read_bytes())
+    frame_end = 128 + int.from_bytes(raw[40:48], "little")
+    asset = next(a for a in catalog["assets"] if a["id"] == "readme")
+    asset_start, asset_end = asset["offset"], asset["offset"] + asset["length"]
+    # Extend the declared payload to a virtual 5 GiB. No unrelated bytes exist
+    # in the reader, so any accidental read outside metadata/selected asset fails.
+    virtual_size = 5 * 1024**3
+    payload_start = int.from_bytes(raw[72:80], "little")
+    virtual = bytearray(raw)
+    virtual[24:32] = virtual_size.to_bytes(8, "little")
+    virtual[80:88] = (virtual_size - payload_start).to_bytes(8, "little")
+    requests = []
+    def reader(offset, count):
+        assert offset + count <= frame_end or asset_start <= offset <= asset_end and offset + count <= asset_end
+        requests.append((offset, count))
+        return bytes(virtual[offset:offset+count])
+    with library.presentation_reader(virtual_size, reader) as preview:
+        assert preview.catalog == report
+        assert sum(n for _, n in requests) == frame_end
+        assert preview.read("readme") == readme
+        assert sum(n for _, n in requests) == frame_end + len(readme)
+    raw[asset_start] ^= 1
+    tampered = work / "tampered-preview"
+    tampered.write_bytes(raw)
+    with library.presentation(tampered) as preview:
+        rejected(lambda: preview.read("readme"), 6)
+    raw = bytearray(presented.read_bytes())
+    raw[int.from_bytes(raw[48:56], "little")] ^= 128
+    bad_index = work / "bad-preview-toc"
+    bad_index.write_bytes(raw)
+    with library.presentation(bad_index) as preview:
+        assert preview.read("readme") == readme
+    run("presentation-check", bad_index, expected=3)
+    presented_encrypted = work / "presented-encrypted"
+    run("encrypt", presented, "--output", presented_encrypted, "--key-id", "license", "--key-file", key_path)
+    with library.presentation(presented_encrypted) as preview:
+        assert preview.read("readme") == readme
+    with library.open(presented_encrypted) as package:
+        package.check_presentation_toc()
+        package.validate(keys=lambda _: key)
+        assert package.read("game.rcc", keys=lambda _: key) == fixture.read_bytes()
+    presented_signed = work / "presented-signed"
+    run("sign", presented_encrypted, "--output", presented_signed, "--key-id", "publisher", "--private-key", private)
+    run("verify", presented_signed, "--key-id", "publisher", "--public-key", public)
+    with library.presentation(presented_signed) as preview:
+        assert preview.read("readme") == readme
+    overrides = work / "roles.json"
+    overrides.write_text(json.dumps({"icon": None, "readme": "SECURITY.md", "security": None}))
+    run(*create_args, "--presentation-plan", overrides, "--output", work / "overridden")
+    with library.presentation(work / "overridden") as preview:
+        assert preview.read("readme") == b""
+        assert "icon" not in preview.catalog["catalog"]["primary"]
+    run(*create_args, "--no-presentation", "--output", work / "disabled")
+    with library.presentation(work / "disabled") as preview:
+        assert preview.catalog["catalog"] is None
+    overrides.write_text(json.dumps({"readme": "missing.md"}))
+    run(*create_args, "--presentation-plan", overrides, "--output", work / "missing-preview", expected=7)
+    # Mixed resource alignments and repacking of an existing catalog.
+    rebuilt = work / "rebuilt-preview"
+    with library.open(presented) as package:
+        rows = package.inspect()["resources"]
+        plan = []
+        for i, row in enumerate(rows):
+            path = work / ("snapshot-" + str(i))
+            path.write_bytes(package.read(row["path"]))
+            plan.append({"path": row["path"], "file": str(path), "media": row["media"],
+                         "alignment": 4096 if i == 0 else 64})
+        library.create(rebuilt, package.metadata, plan)
+    with library.presentation(rebuilt) as preview:
+        assert preview.read("readme") == readme
+    with library.open(rebuilt) as package:
+        package.check_presentation_toc()
     corrupt = work / "truncated"
     corrupt.write_bytes(output.read_bytes()[:127])
     assert json.loads(run("inspect", corrupt, "--json", expected=3).stderr)["code"] == 1

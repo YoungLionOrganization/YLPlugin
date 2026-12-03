@@ -47,6 +47,16 @@ public final class SmokeTest {
             }
             YLPlugin.create(work.resolve("roundtrip").toString(), manifest, List.of(resource));
             check(Arrays.equals(Files.readAllBytes(work.resolve("roundtrip")), Files.readAllBytes(Path.of(fixture))));
+            Path readme = work.resolve("README.md"); Files.writeString(readme, "# Read me\n");
+            String presentationManifest = manifest + "\n[extensions.\"xyz.younglion.ylplugin.presentation\"]\nversion = \"1.0\"\n[[extensions.\"xyz.younglion.ylplugin.presentation\".assets]]\nid = \"readme\"\nrole = \"readme\"\nresource = \"README.md\"\nmedia_type = \"text/markdown\"\nformat = \"markdown\"\nencoding = \"utf-8\"\noffset = 0\nlength = 0\nsha256 = \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"\n";
+            String preview = work.resolve("presented").toString();
+            YLPlugin.create(preview, presentationManifest, List.of(resource,
+                Map.of("path","README.md","file",readme.toString(),"media","text/markdown","alignment",4096)));
+            check(YLPlugin.presentation(preview).get("integrity_status").equals("UNVERIFIED"));
+            check(Arrays.equals(YLPlugin.readPresentationAsset(preview,"readme"),Files.readAllBytes(readme)));
+            check(YLPlugin.presentation(fixture).get("catalog") == null);
+            rejected(() -> YLPlugin.readPresentationAsset(preview,"missing"),3);
+            rejected(() -> YLPlugin.presentation(preview,Map.of(),Map.of("text",1),null),4);
             String unicode = manifest.replace("version = \"1.0.0\"", "version = \"1.0.0\"\npublisher = \"Cavanşir 🦁\"");
             YLPlugin.create(work.resolve("unicode").toString(), unicode, List.of(resource));
             try (Plugin p = YLPlugin.open(work.resolve("unicode").toString())) { check(p.metadata().contains("Cavanşir 🦁")); }

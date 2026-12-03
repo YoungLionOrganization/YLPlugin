@@ -7,6 +7,7 @@ import json
 import platform
 import subprocess
 import sys
+import tempfile
 
 root=Path(__file__).resolve().parents[1]
 metadata=list((root/'native-dist').glob('*/native.json'));assert len(metadata)==1
@@ -40,4 +41,10 @@ subprocess.run([str(cli),'validate',str(fixture)],env=env,cwd=root/'build',check
 metadata=subprocess.check_output([str(cli),'metadata',str(fixture),'--json'],env=env,text=True,encoding='utf-8')
 assert json.loads(metadata)['scope']=='metadata-only'
 subprocess.run([str(python),'-m','ylplugin','--version'],env=env,cwd=root/'build',check=True)
+with tempfile.TemporaryDirectory(prefix='ylplugin-wheel-preview-') as temporary:
+    work=Path(temporary);(work/'README.md').write_text('# Wheel preview',encoding='utf-8')
+    presented=work/'presented.ylplugin'
+    subprocess.run([str(cli),'create','--root',str(root/'examples/data'),'--manifest',str(root/'examples/data/plugin.ylspec'),'--project-root',str(work),'--output',str(presented)],env=env,check=True)
+    snippet="from ylplugin import Library; import sys; sdk=Library(); p=sdk.presentation(sys.argv[1]); assert p.read('readme') == b'# Wheel preview'; p.close()"
+    subprocess.run([str(python),'-c',snippet,str(presented)],env=env,cwd=root/'build',check=True)
 print('Installed wheel core, console entry point and module CLI work without SDK environment variables')
