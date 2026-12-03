@@ -274,7 +274,8 @@ void export_asset(const std::filesystem::path& destination,const Bytes& bytes) {
     if(!bytes.empty())out.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));
     out.close();if(!out)throw Error(Code::io,"asset write failed");
     if(cancellation())throw Error(Code::cancelled,"operation cancelled");
-    std::filesystem::create_hard_link(file,destination);
+    std::error_code ec;std::filesystem::create_hard_link(file,destination,ec);
+    if(ec)throw Error(Code::io,"cannot publish asset without replacement: "+ec.message());
 }
 void help() {
     std::cout<<"YLPlugin "<<ylp_version()<<" (experimental)\n"

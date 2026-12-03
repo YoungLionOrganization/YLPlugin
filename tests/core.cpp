@@ -3,6 +3,7 @@
 
 #include <ylplugin/ylplugin.hpp>
 #include <ylplugin/ylplugin.h>
+#include <ylplugin/presentation.hpp>
 #include <openssl/pem.h>
 #include <openssl/rand.h>
 #include <fstream>
@@ -49,6 +50,45 @@ struct Signing {
     }
     TrustProvider trust(){return [this](const std::string& id,std::array<uint8_t,32>& out){out=pub;return id=="test-key";};}
 };
+void presentation_regressions() {
+    Temp tmp;
+    Bytes content(16384,0x25),readme{'#',' ','P','r','e','v','i','e','w','\n'};
+    save(tmp.path/"content",content);save(tmp.path/"README.md",readme);
+    Input payload;payload.path="data.bin";payload.file=tmp.path/"content";payload.alignment=4096;payload.compression=1;
+    Input preview;preview.path="README.md";preview.file=tmp.path/"README.md";preview.media="text/markdown";preview.alignment=64;
+    PresentationAsset asset;asset.id="readme";asset.role="readme";asset.resource=preview.path;
+    asset.media_type=preview.media;asset.format="markdown";asset.encoding="utf-8";
+    PresentationCatalog catalog;catalog.version="1.0";catalog.primary["readme"]="readme";catalog.assets.push_back(asset);
+    create_presented(tmp.path/"first",manifest(),{payload,preview},catalog);
+    create_presented(tmp.path/"second",manifest(),{preview,payload},catalog);
+    auto bytes=load(tmp.path/"first");
+    expect(bytes==load(tmp.path/"second"),"deterministic presentation writer");
+    Package package(tmp.path/"first");check_presentation_toc(package);
+    PresentationDiscovery source(tmp.path/"first");
+    expect(source.catalog().has_value()&&source.catalog()->assets.size()==1,"native catalog discovery");
+    expect(source.read("readme")==readme,"native verified presentation read");
+    auto declared=source.catalog()->assets.front();
+    expect(declared.offset==package.resource("README.md").offset&&declared.length==readme.size(),"generated locator matches index");
+    const auto metadata_end=128+u64(bytes,40),virtual_size=uint64_t(5)<<30;
+    field(bytes,24,virtual_size);field(bytes,80,virtual_size-u64(bytes,72));
+    uint64_t consumed=0;
+    PresentationDiscovery sparse(virtual_size,[&](uint64_t offset,std::span<uint8_t> out){
+        expect((offset<=metadata_end&&out.size()<=metadata_end-offset)||
+               (offset>=declared.offset&&offset<=declared.offset+declared.length&&out.size()<=declared.offset+declared.length-offset),
+               "presentation range never touches unrelated data");
+        consumed+=out.size();std::copy_n(bytes.begin()+static_cast<ptrdiff_t>(offset),out.size(),out.begin());
+    });
+    expect(consumed==metadata_end,"catalog reads no asset bodies");
+    expect(sparse.read("readme")==readme&&consumed==metadata_end+readme.size(),"only selected asset bytes read");
+    bytes.at(static_cast<size_t>(declared.offset))^=1;
+    rejected([&]{sparse.read("readme");},"presentation hash tampering rejected");
+    rejected([&]{sparse.read("readme",[]{return true;});},"presentation read cancellation");
+    save(tmp.path/"README.md",Bytes{0xff});
+    rejected([&]{create_presented(tmp.path/"bad-text",manifest(),{payload,preview},catalog);},"invalid UTF-8 rejected at packaging");
+    preview.key_id="private";
+    rejected([&]{create_presented(tmp.path/"bad-policy",manifest(),{payload,preview},catalog);},"encrypted preview policy rejected");
+    expect(!std::filesystem::exists(tmp.path/"bad-text")&&!std::filesystem::exists(tmp.path/"bad-policy"),"failed writer leaves no published output");
+}
 void validation_regressions() {
     Temp tmp; Bytes content(3*1024*1024+37,0x25);save(tmp.path/"payload",content);
     Input input;input.path="data.bin";input.file=tmp.path/"payload";
@@ -145,7 +185,7 @@ void metadata_discovery(const Bytes& bytes,const std::filesystem::path& path,con
     expect(ylp_read_metadata_reader(bytes.size(),nullptr,nullptr,nullptr,&out,&error)!=YLP_OK&&!out.data&&!out.size,"C null reader empties output");
 }
 void core(){
-    validation_regressions();
+    validation_regressions();presentation_regressions();
     Temp tmp;auto source=tmp.path/"source";Bytes content(8192);for(size_t i=0;i<content.size();++i)content[i]=static_cast<uint8_t>(i%251);save(source,content);
     Input in;in.path="data.bin";in.file=source;
     auto path=tmp.path/"base.ylplugin";create(path,manifest(),{in});Package p(path);p.validate();expect(p.read("data.bin")==content,"store roundtrip");

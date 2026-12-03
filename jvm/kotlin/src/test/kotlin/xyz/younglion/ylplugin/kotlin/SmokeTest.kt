@@ -26,6 +26,10 @@ fun main(args: Array<String>) {
         ))
         check(presentation(preview)["integrity_status"] == "UNVERIFIED")
         check(readPresentationAsset(preview,"readme").contentEquals(Files.readAllBytes(readme)))
+        openPresentation(preview) { handle ->
+            check(handle.catalog()["integrity_status"] == "UNVERIFIED")
+            check(handle.read("readme").contentEquals(Files.readAllBytes(readme)))
+        }
     } finally {
         Files.walk(work).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) } }
     }

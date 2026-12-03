@@ -133,7 +133,7 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     run("presentation-check", presented)
     run("asset", presented, "--asset", "readme", "--output", work / "preview.md")
     assert (work / "preview.md").read_bytes() == readme
-    run("asset", presented, "--asset", "readme", "--output", work / "preview.md", expected=3)
+    run("asset", presented, "--asset", "readme", "--output", work / "preview.md", expected=7)
     with library.presentation(presented) as preview:
         assert preview.catalog == report
         assert preview.read("readme") == readme
@@ -201,6 +201,18 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     run(*create_args, "--no-presentation", "--output", work / "disabled")
     with library.presentation(work / "disabled") as preview:
         assert preview.catalog["catalog"] is None
+    (project / "unicode-\u015f.md").write_bytes(readme)
+    overrides.write_text(json.dumps({"readme": {"source": "unicode-\u015f.md", "resource": "docs/custom.md"}}))
+    run(*create_args, "--presentation-plan", overrides, "--output", work / "mapped")
+    with library.presentation(work / "mapped") as preview:
+        assert preview.read("readme") == readme
+        assert next(a for a in preview.catalog["catalog"]["assets"] if a["id"] == "readme")["resource"] == "docs/custom.md"
+    (project / "README.md").write_bytes(b"\xff")
+    run(*create_args, "--output", work / "invalid-text", expected=3)
+    (project / "README.md").write_bytes(readme)
+    (project / "icon.png").write_bytes(b"not an icon")
+    run(*create_args, "--output", work / "invalid-icon", expected=3)
+    (project / "icon.png").write_bytes(bytes.fromhex("89504e470d0a1a0a"))
     overrides.write_text(json.dumps({"readme": "missing.md"}))
     run(*create_args, "--presentation-plan", overrides, "--output", work / "missing-preview", expected=7)
     # Mixed resource alignments and repacking of an existing catalog.

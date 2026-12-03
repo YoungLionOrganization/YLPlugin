@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes, generateKeyPairSync} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
-import {Package, create, sign, version, readMetadata, presentation, readPresentationAsset} from '@younglionorganization/ylplugin';
+import {Package, create, sign, version, readMetadata, presentation, readPresentationAsset, Presentation} from '@younglionorganization/ylplugin';
 
 const root = resolve(fileURLToPath(new URL('../../', import.meta.url)));
 const fixture = join(root, 'examples/artifacts/data.ylplugin');
@@ -141,6 +141,15 @@ test('presentation assets through ESM and CommonJS', () => {
     assert.deepEqual(readPresentationAsset(output, 'readme'), bytes);
     const cjs = createRequire(import.meta.url)('@younglionorganization/ylplugin');
     assert.deepEqual(cjs.readPresentationAsset(output, 'readme'), bytes);
+    const handle = new Presentation(output);
+    try {
+      assert.deepEqual(handle.catalog, discovery);
+      assert.deepEqual(handle.read('readme'), bytes);
+      assert.throws(() => handle.read('readme', {cancel: () => true}), code(10));
+    } finally { handle.close(); }
+    assert.throws(() => handle.read('readme'), /closed/);
+    const pkg = new Package(output);
+    try { pkg.checkPresentationToc(); } finally { pkg.close(); }
     assert.equal(presentation(fixture).catalog, null);
     assert.throws(() => readPresentationAsset(output, 'missing'), code(3));
     assert.throws(() => readPresentationAsset(output, 'readme', {}, {}, {cancel: () => true}), code(10));

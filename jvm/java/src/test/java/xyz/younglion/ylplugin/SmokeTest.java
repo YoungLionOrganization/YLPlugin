@@ -55,6 +55,12 @@ public final class SmokeTest {
             check(YLPlugin.presentation(preview).get("integrity_status").equals("UNVERIFIED"));
             check(Arrays.equals(YLPlugin.readPresentationAsset(preview,"readme"),Files.readAllBytes(readme)));
             check(YLPlugin.presentation(fixture).get("catalog") == null);
+            try (Presentation handle = YLPlugin.openPresentation(preview)) {
+                check(handle.catalog().equals(YLPlugin.presentation(preview)));
+                check(Arrays.equals(handle.read("readme"), Files.readAllBytes(readme)));
+                rejected(() -> handle.read("readme", () -> true), 10);
+            }
+            try (Plugin p = YLPlugin.open(preview)) { p.checkPresentationToc(); }
             rejected(() -> YLPlugin.readPresentationAsset(preview,"missing"),3);
             rejected(() -> YLPlugin.presentation(preview,Map.of(),Map.of("text",1),null),4);
             String unicode = manifest.replace("version = \"1.0.0\"", "version = \"1.0.0\"\npublisher = \"Cavanşir 🦁\"");
