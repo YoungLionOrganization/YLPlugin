@@ -133,4 +133,27 @@ std::optional<PresentationCatalog> parse_presentation_catalog(const yl_document*
     }
     return catalog;
 }
+void check_presentation_toc(const Package& package,const PresentationLimits& limits) {
+    auto catalog=parse_presentation_catalog(package.document(),limits);
+    if(!catalog)return;
+    for(const auto& asset:catalog->assets) {
+        const auto& r=package.resource(asset.resource);
+        require(r.offset==asset.offset&&r.size==asset.length&&r.stored==asset.length&&
+                r.hash==asset.hash&&r.media==asset.media_type&&!r.compression&&!r.encryption&&r.variant.empty()&&r.extraction!=2,
+                Code::integrity,"presentation catalog/TOC mismatch");
+    }
+}
+Json presentation_json(const std::optional<PresentationCatalog>& catalog) {
+    Json result={{"scope","presentation-catalog"},{"integrity_status","UNVERIFIED"},{"catalog",nullptr}};
+    if(!catalog)return result;
+    Json assets=Json::array();
+    for(const auto& a:catalog->assets) {
+        Json item={{"id",a.id},{"role",a.role},{"resource",a.resource},{"media_type",a.media_type},
+                   {"format",a.format},{"offset",a.offset},{"length",a.length},{"sha256",hex(a.hash)}};
+        if(!a.encoding.empty())item["encoding"]=a.encoding;
+        assets.push_back(std::move(item));
+    }
+    result["catalog"]={{"version",catalog->version},{"primary",catalog->primary},{"assets",std::move(assets)}};
+    return result;
+}
 } // namespace ylp

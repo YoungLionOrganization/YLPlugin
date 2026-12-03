@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "../internal.hpp"
+#include <ylplugin/presentation.hpp>
 #include <algorithm>
 #include <bit>
 #include <cstring>
@@ -191,28 +192,99 @@ std::string read_metadata(uint64_t size,std::function<void(uint64_t,std::span<ui
     YlBuffer text;require(yl_dump(document.get(),&text.value,&error)==YL_OK,Code::invalid_metadata,error.message);
     return {reinterpret_cast<const char*>(text.value.data),text.value.size};
 }
-std::string read_metadata(const std::filesystem::path& path,Limits limits) {
-    // Disable stdio buffering: even a small header read must not prefetch the TOC/payload.
+namespace {
+struct ExactFileSource {
+    std::shared_ptr<FILE> file;
+    uint64_t size=0;
+    std::mutex mutex;
+    static int seek(FILE* f,int64_t offset,int origin) {
 #ifdef _WIN32
-    auto* raw=_wfopen(path.c_str(),L"rb");
-    auto seek=[](FILE* file,int64_t offset,int origin){return _fseeki64(file,offset,origin);};
-    auto tell=[](FILE* file){return _ftelli64(file);};
+        return _fseeki64(f,offset,origin);
 #else
-    auto* raw=std::fopen(path.c_str(),"rb");
-    auto seek=[](FILE* file,int64_t offset,int origin){return ::fseeko(file,static_cast<off_t>(offset),origin);};
-    auto tell=[](FILE* file){return ::ftello(file);};
+        return ::fseeko(f,static_cast<off_t>(offset),origin);
 #endif
-    require(raw!=nullptr,Code::io,"cannot open package: "+path_text(path));
-    auto close=[](FILE* value){std::fclose(value);};
-    std::unique_ptr<FILE,decltype(close)> file(raw,close);
-    require(std::setvbuf(raw,nullptr,_IONBF,0)==0,Code::io,"cannot disable metadata reader buffering");
-    require(seek(raw,0,SEEK_END)==0,Code::io,"package size unavailable");
-    auto end=tell(raw);require(end>=0,Code::io,"package size unavailable");
-    return read_metadata(static_cast<uint64_t>(end),[&](uint64_t offset,std::span<uint8_t> out){
+    }
+    explicit ExactFileSource(const std::filesystem::path& path) {
+#ifdef _WIN32
+        auto* raw=_wfopen(path.c_str(),L"rb");
+#else
+        auto* raw=std::fopen(path.c_str(),"rb");
+#endif
+        require(raw!=nullptr,Code::io,"cannot open package: "+path_text(path));
+        file=std::shared_ptr<FILE>(raw,[](FILE* f){std::fclose(f);});
+        require(std::setvbuf(raw,nullptr,_IONBF,0)==0,Code::io,"cannot disable metadata reader buffering");
+        require(seek(raw,0,SEEK_END)==0,Code::io,"package size unavailable");
+#ifdef _WIN32
+        auto end=_ftelli64(raw);
+#else
+        auto end=::ftello(raw);
+#endif
+        require(end>=0,Code::io,"package size unavailable");
+        size=static_cast<uint64_t>(end);
+    }
+    void read(uint64_t offset,std::span<uint8_t> out) {
+        require(offset<=size&&out.size()<=size-offset,Code::invalid_container,"read outside container");
         require(offset<=INT64_MAX,Code::resource_limit,"file position exceeds I/O implementation");
-        require(seek(raw,static_cast<int64_t>(offset),SEEK_SET)==0,Code::io,"metadata seek failed");
-        require(std::fread(out.data(),1,out.size(),raw)==out.size(),Code::io,"short metadata read");
+        if(out.empty())return;
+        std::lock_guard lock(mutex);
+        require(seek(file.get(),static_cast<int64_t>(offset),SEEK_SET)==0,Code::io,"metadata seek failed");
+        require(std::fread(out.data(),1,out.size(),file.get())==out.size(),Code::io,"short metadata read");
+    }
+};
+}
+std::string read_metadata(const std::filesystem::path& path,Limits limits) {
+    auto source=std::make_shared<ExactFileSource>(path);
+    return read_metadata(source->size,[source](uint64_t offset,std::span<uint8_t> out){source->read(offset,out);},limits);
+}
+PresentationDiscovery::PresentationDiscovery(const std::filesystem::path& path,Limits limits,
+                                             PresentationLimits presentation,const Cancel& cancel) {
+    cancelled(cancel);
+    auto source=std::make_shared<ExactFileSource>(path);
+    *this=PresentationDiscovery(source->size,[source](uint64_t offset,std::span<uint8_t> out){
+        source->read(offset,out);
+    },limits,presentation,cancel);
+}
+PresentationDiscovery::PresentationDiscovery(uint64_t size,PresentationReader reader,Limits limits,
+                                             PresentationLimits presentation,const Cancel& cancel)
+    :reader_(std::move(reader)) {
+    cancelled(cancel); require(bool(reader_),Code::io,"reader callback required");
+    Bytes header;
+    auto manifest=read_metadata(size,[&](uint64_t offset,std::span<uint8_t> out){
+        cancelled(cancel);reader_(offset,out);cancelled(cancel);
+        if(offset==0&&out.size()==128)header.assign(out.begin(),out.end());
     },limits);
+    const auto flags=get(header,16,8),mo=get(header,32,8),ml=get(header,40,8),
+        to=get(header,48,8),tl=get(header,56,8),count=get(header,64,8),
+        po=get(header,72,8),pl=get(header,80,8),so=get(header,88,8),sl=get(header,96,8);
+    auto fits=[&](uint64_t off,uint64_t len){return off<=size&&len<=size-off;};
+    require(fits(mo,ml)&&fits(to,tl)&&fits(po,pl)&&to==align(mo+ml,8)&&po==align(to+tl,8),
+            Code::invalid_container,"invalid discovery region layout");
+    require(tl<=limits.toc&&count<=limits.records&&count<=tl/128,Code::resource_limit,"TOC/count limit exceeded");
+    if(flags&4)require(fits(so,sl)&&sl==128&&so==po+pl&&sl==size-so,
+                       Code::invalid_container,"invalid signature region");
+    else require(so==0&&sl==0&&pl==size-po,Code::invalid_container,"unexpected trailing bytes");
+    auto doc=parse_manifest(manifest,limits.metadata);
+    catalog_=parse_presentation_catalog(doc.get(),presentation);
+    if(catalog_)for(const auto& asset:catalog_->assets) {
+        require(asset.offset>=po&&asset.offset<=po+pl&&asset.length<=po+pl-asset.offset,
+                Code::invalid_metadata,"presentation range outside payload");
+        require(asset.length<=SIZE_MAX,Code::resource_limit,"presentation asset exceeds address space");
+    }
+    cancelled(cancel);
+}
+Bytes PresentationDiscovery::read(const std::string& id,const Cancel& cancel) const {
+    cancelled(cancel);
+    require(catalog_.has_value(),Code::invalid_metadata,"no presentation catalog");
+    auto asset=std::find_if(catalog_->assets.begin(),catalog_->assets.end(),[&](const auto& a){return a.id==id;});
+    require(asset!=catalog_->assets.end(),Code::invalid_metadata,"unknown presentation asset ID");
+    Bytes data(static_cast<size_t>(asset->length));
+    for(size_t pos=0;pos<data.size();) {
+        cancelled(cancel);auto count=std::min<size_t>(1024*1024,data.size()-pos);
+        reader_(asset->offset+pos,std::span(data).subspan(pos,count));pos+=count;
+    }
+    cancelled(cancel);
+    require(hex(sha256(data))==hex(asset->hash),Code::integrity,"presentation asset hash mismatch");
+    cancelled(cancel);return data;
 }
 void Package::Impl::parse() {
     require(size>=128,Code::invalid_container,"truncated container header"); header=bytes(0,128);

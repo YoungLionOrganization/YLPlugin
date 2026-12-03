@@ -26,4 +26,22 @@ struct PresentationCatalog {
 // Does not validate container bounds, TOC agreement, asset bytes or publisher trust.
 std::optional<PresentationCatalog> parse_presentation_catalog(
     const yl_document*, const PresentationLimits& = {});
+// Exact-range reader must refer to one immutable package snapshot for the
+// lifetime of this handle. Catalog and selected bytes are NOT publisher-authenticated.
+using PresentationReader = std::function<void(uint64_t,std::span<uint8_t>)>;
+class PresentationDiscovery {
+public:
+    explicit PresentationDiscovery(const std::filesystem::path&, Limits = {},
+                                   PresentationLimits = {}, const Cancel& = {});
+    PresentationDiscovery(uint64_t size, PresentationReader, Limits = {},
+                          PresentationLimits = {}, const Cancel& = {});
+    const std::optional<PresentationCatalog>& catalog() const { return catalog_; }
+    Bytes read(const std::string& id, const Cancel& = {}) const;
+private:
+    std::optional<PresentationCatalog> catalog_;
+    PresentationReader reader_;
+};
+// Explicit full-index agreement check; does not read asset bodies or verify trust.
+void check_presentation_toc(const Package&, const PresentationLimits& = {});
+Json presentation_json(const std::optional<PresentationCatalog>&);
 } // namespace ylp
