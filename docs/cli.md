@@ -66,7 +66,8 @@ Validate/check/extract accept `--key-id/--key-file`; check also accepts verify's
 provider and a single trusted signer per invocation. If content and signer IDs
 differ, use SDK providers or verify and validate as separate commands. Check's
 host JSON cannot embed keys. CLI encrypt currently accepts plaintext input only,
-encrypts all records, and rebuilds through the native writer. Signed input requires
+encrypts runtime records, and rebuilds through the native writer. In 0.1.4,
+managed presentation records remain public and locators are regenerated. Signed input requires
 explicit `--drop-signature`; sign the new encrypted output again. Rekeying an
 encrypted package uses the SDK builder/providers and is not a pretend CLI feature.
 
@@ -98,3 +99,22 @@ RCC. `examples/build_examples.py` writes explicit plans and validates generated
 containers. The CLI never turns a data entry into executable code automatically.
 Registry publication is deliberately outside CLI commands; use the manual
 [verified publishing workflow](publishing.md), not a plugin-supplied instruction.
+
+
+## Presentation commands (0.1.4 development)
+
+Use an explicit project root with create/convert to detect presentation files.
+`--presentation-plan roles.json` overrides roles; `--no-presentation` disables
+automatic detection. See [selection rules](presentation-catalog.md).
+
+```sh
+ylplugin create --manifest plugin.ylspec --root resources --project-root . --output plugin.ylplugin
+ylplugin presentation plugin.ylplugin --json
+ylplugin asset plugin.ylplugin --asset readme --output preview.md
+ylplugin presentation-check plugin.ylplugin
+```
+
+Listing does not load asset bodies. Asset export reads and hash-checks exactly
+the selected resource and publishes without replacing the destination. The
+explicit presentation-check command compares full TOC records to the catalog.
+None authenticates a publisher or executes plugin code.

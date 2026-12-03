@@ -33,15 +33,17 @@ inspect, validate, build and select components before executing them. A
 metadata frame. It is not a renamed ZIP and does not require YLPkg or LeoMiniGames.
 
 **Latest GitHub release: [YLPlugin v0.1.3](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.3), LGPLv3.**
-Available on GitHub Releases, npm, PyPI and Maven Central. Published native SDKs
+Published on GitHub Releases, PyPI and Maven Central; npm 0.1.3 publication was blocked in the last recorded attempt. Published native SDKs
 cover Linux x86_64/ARM64, macOS x86_64/ARM64 and Windows x86_64.
 No stable ABI or production security audit is claimed during 0.x.
 
-**Development branch: 0.1.4.** The first presentation-catalog validator and
-[schema contract](docs/presentation-catalog.md) are implemented in C++; automatic
-file discovery and selective asset I/O remain planned. Install examples below
-target 0.1.3. npm 0.1.3 publication is awaiting token permissions; see the
-[publishing record](docs/publishing.md#version-013-publication).
+**Development branch: 0.1.4 (unreleased).** The source now includes deterministic
+presentation catalog generation, bounded discovery, selective asset reads,
+CLI and all current language SDK APIs. Final CI verification remains pending.
+See [presentation usage](docs/presentation-catalog.md),
+[candidate notes](docs/releases/v0.1.4.md) and
+[publishing record](docs/publishing.md#version-013-publication). Install examples
+remain on the released baseline.
 
 **0.1.3 highlights.** This release adds bounded-memory plaintext validation,
 cancellation fixes, direct metadata-only reads, bundled CLI installation, strict
@@ -50,9 +52,22 @@ See the [changelog](CHANGELOG.md), [performance guide](docs/performance.md) and
 [troubleshooting](docs/troubleshooting.md). Installation commands below target
 0.1.3. See the [release notes](docs/releases/v0.1.3.md) for the complete scope.
 
-Development verification passed: [all seven core CI jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535690)
+The earlier P1 catalog foundation passed: [all seven core CI jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535690)
 and [all six SDK/platform packaging jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535599).
 See [executed checks](docs/test-report.md) for results and platform limits.
+
+## Presentation assets (0.1.4 development)
+
+```sh
+ylplugin create --manifest plugin.ylspec --root resources --project-root . --output plugin.ylplugin
+ylplugin presentation plugin.ylplugin --json
+ylplugin asset plugin.ylplugin --asset readme --output README-preview.md
+ylplugin presentation-check plugin.ylplugin
+```
+
+Use matching 0.1.4 development binaries. Catalog and preview bytes are not
+publisher-authenticated; signature verification, host preflight and runtime
+authorization remain separate. See [lazy front-page example](examples/presentation/README.md).
 
 ## Discover plugins by reading only their YLSpec metadata
 

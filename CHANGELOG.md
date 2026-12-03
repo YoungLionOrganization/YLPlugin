@@ -5,7 +5,18 @@
 * Added experimental native C++ presentation-catalog declaration validation,
   independent byte/count limits and an authoring JSON Schema with shared vectors.
 * Validates primary selections, exact integer positions, formats, hashes, aliases
-  and overlaps without any file I/O. Automatic detection and asset reads remain planned.
+  and overlaps without any file I/O.
+* Added deterministic presentation writer, explicit project-root detection,
+  role mappings/exclusions, snapshot-based offsets/hashes and public asset
+  preservation across encryption and repacking.
+* Added bounded local/range discovery, hash-checked single-asset reads,
+  UTF-8/format-signature checks and explicit catalog-to-TOC agreement.
+* Added C/C++/Python/Node/TypeScript/Java/Kotlin APIs and CLI presentation,
+  asset and presentation-check commands with independent presentation limits.
+* Added a lazy host example, virtual 5 GiB range tests, mixed alignment,
+  encryption/signing, and installed wheel/npm/staged JAR checks.
+* Added version-controlled release plan and same-commit core/SDK release gate.
+  Final CI and publication remain pending.
 
 
 ## 0.1.3

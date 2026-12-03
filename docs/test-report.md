@@ -1,5 +1,14 @@
 # Executed verification history
 
+## 0.1.4 presentation candidate — 2026-12-04
+
+The development tree adds writer, discovery, CLI and SDK changes; native and
+language regression tests, installed wheel/npm/JAR checks and lazy host example
+are implemented. These are added tests, not recorded passing executions.
+Final CI acceptance and publication are pending. The earlier P1 results below
+are historical evidence only.
+
+
 ## 0.1.3 publication and 0.1.4 catalog foundation
 
 Release commit `584ceb1c2e8cb1336eeb0c3a69259ee15d82a688` passed all thirteen

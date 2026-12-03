@@ -89,8 +89,8 @@ a universal wall-clock speedup.
 - [ ] Correct organization npm publishing permissions for the existing package,
   confirm actual registry state, and retry only the missing immutable version
   if it is still absent. Never expose the token or republish successful artifacts.
-- [ ] Correct stale RELEASES.md (currently describes 0.1.2 as latest and 0.1.3
-  as development); synchronize README, Wiki, compatibility and installation docs.
+- [x] Correct stale RELEASES.md and README release/development status.
+- [ ] Synchronize remaining Wiki and installation documentation.
 - [ ] Generate/check release-status documentation from authoritative version
   and verified publication records; distinguish development, built and published.
 - [ ] Extend the current 60-second CI fuzz smoke test with scheduled long-running
@@ -117,11 +117,17 @@ Remaining release work:
 - [x] Publish and verify GitHub, PyPI and Maven 0.1.3 distributions.
 - [ ] Complete npm 0.1.3 publication after package token permissions are corrected; see the [publishing record](docs/publishing.md#version-013-publication).
 
-The presentation catalog foundation is implemented in 0.1.4 development;
-selective asset APIs remain **planned**. Neither is part of the released 0.1.3 runtime. Keep `read_metadata` strictly metadata-only;
+The 0.1.4 source implements catalog declarations, generated locators, selective
+reads and language APIs. These are not part of the released 0.1.3 runtime;
+final CI verification and publication are pending. Keep `read_metadata` strictly metadata-only;
 it must never start fetching an icon or document implicitly.
 
-## 0.1.4 — presentation assets v1 (in development)
+## 0.1.4 — presentation assets v1 (implementation candidate)
+
+Source update (2026-12-04): P2–P4 and P5 example/tests are implemented.
+Checked boxes identify code/test implementation, **not passing test evidence**.
+Final acceptance and publication remain open until same-commit core and SDK
+CI succeed. The npm permission blocker is external to this code change.
 
 This milestone is the priority after the current baseline. Use an optional,
 versioned YLSpec extension and the existing container 1.0 resource layout.
@@ -140,25 +146,25 @@ versioned YLSpec extension and the existing container 1.0 resource layout.
 The [native parser and schema contract](docs/presentation-catalog.md) now implement
 P1 on the 0.1.4 branch. Its [core](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535690)
 and [SDK CI](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535599) passed all thirteen jobs.
-File detection, locator generation and asset reads are
-not implemented yet.
+That result applies to the original P1 foundation. P2–P5 source changes have
+since been implemented; final acceptance requires the current test matrix.
 
 Acceptance: metadata alone describes declared front-page files; old packages
 remain readable and optional presentation data does not change runtime permissions.
 
 ### P2. Deterministic writer and automatic detection
 
-- [ ] Detect conventional files during CLI packaging inside an explicit project
+- [x] Detect conventional files during CLI packaging inside an explicit project
   root; document YLPlugin's search precedence instead of claiming GitHub parity.
-- [ ] Support icon, README, license, contributing, security, code of conduct,
+- [x] Support icon, README, license, contributing, security, code of conduct,
   changelog and notice roles; retain LICENSE/COPYING companions where applicable.
-- [ ] Support author overrides, role exclusions and disabling automatic detection.
-- [ ] Snapshot selected inputs, hash their exact bytes and store them as public,
+- [x] Support author overrides, role exclusions and disabling automatic detection.
+- [x] Snapshot selected inputs, hash their exact bytes and store them as public,
   uncompressed resources. Reuse a matching existing resource instead of duplicating it.
-- [ ] Compute final catalog locations with a bounded monotone layout calculation.
-- [ ] Recompute locators on every create/repack/encrypt operation; preserve public
+- [x] Compute final catalog locations with a bounded monotone layout calculation.
+- [x] Recompute locators on every create/repack/encrypt operation; preserve public
   presentation assets when ordinary runtime resources are encrypted.
-- [ ] Report missing explicit files, ambiguity, incompatible resource policies,
+- [x] Report missing explicit files, ambiguity, incompatible resource policies,
   size limits and generated-catalog conflicts before publishing output.
 
 Acceptance: identical inputs produce identical unsigned/plaintext output, including
@@ -166,38 +172,38 @@ with mixed resource alignments; stale or caller-supplied offsets are never reuse
 
 ### P3. Selective reads in the native core
 
-- [ ] Add a discovery handle that reads only the header and YLSpec frame.
-- [ ] List descriptors without reading any asset body or TOC record.
-- [ ] Read one declared asset by ID through local or custom range I/O, without
+- [x] Add a discovery handle that reads only the header and YLSpec frame.
+- [x] List descriptors without reading any asset body or TOC record.
+- [x] Read one declared asset by ID through local or custom range I/O, without
   constructing a `Package` or reading the TOC, unrelated payload or signature.
-- [ ] Check source bounds, independent presentation budgets, cancellation and
+- [x] Check source bounds, independent presentation budgets, cancellation and
   the complete selected asset hash before returning bytes.
-- [ ] Add explicit catalog-to-TOC consistency checking for hosts choosing full validation.
+- [x] Add explicit catalog-to-TOC consistency checking for hosts choosing full validation.
 
 Acceptance: a virtual 5 GiB source rejects every request outside metadata and the
 selected asset; source access volume is independent of unrelated payload size.
 
 ### P4. CLI and all SDKs
 
-- [ ] Add descriptor listing and explicit asset export commands.
-- [ ] Expose the same native discovery/read operation through C/C++, Python,
+- [x] Add descriptor listing and explicit asset export commands.
+- [x] Expose the same native discovery/read operation through C/C++, Python,
   Node ESM/CJS + TypeScript declarations, Java and Kotlin.
-- [ ] Preserve byte buffers and exact offsets; add separate versioned presentation
+- [x] Preserve byte buffers and exact offsets; add separate versioned presentation
   options instead of changing the existing C limits structure in place.
-- [ ] Test installed wheels, npm archives and JVM artifacts, not only source imports.
+- [x] Test installed wheels, npm archives and JVM artifacts, not only source imports.
 
 Acceptance: each SDK reads identical selected bytes, has deterministic ownership,
 returns the same error categories and performs no import-time binary download.
 
 ### P5. Front-page example and release gate
 
-- [ ] Add an English host example that lists roles, loads an icon on request and
+- [x] Add an English host example that lists roles, loads an icon on request and
   loads README/license/security text only when their views are opened.
-- [ ] Keep Markdown rendering and image decoding in the host; disable executable
+- [x] Keep Markdown rendering and image decoding in the host; disable executable
   content and implicit remote fetches in the example.
-- [ ] Cover absent/empty files, hash tampering, invalid locators, mixed alignments,
+- [x] Cover absent/empty files, hash tampering, invalid locators, mixed alignments,
   duplicate declarations, old-writer repacks and encrypted/signed package behavior.
-- [ ] Document that checksum-verified preview bytes do not authenticate a publisher.
+- [x] Document that checksum-verified preview bytes do not authenticate a publisher.
 - [ ] Run the platform matrix and publish the feature only after P1–P5 pass.
 
 ## 0.2.x — richer presentation, after the basic contract stabilizes
@@ -223,9 +229,11 @@ named security milestone to fix a security defect.
 
 ### 0.1.4 — Presentation Update and maintenance release
 
-- [ ] Complete P2–P5 above; preserve the completed P1 contract and test vectors.
-- [ ] Resolve npm publication and stale documentation; integrate the applicable
-  YoungLion release conventions without replacing verified artifact provenance.
+- [x] Implement P2–P4 and P5 example/tests; preserve P1 contract/vectors.
+- [ ] Verify acceptance criteria on the final candidate commit.
+- [x] Add version-controlled release plan and same-commit core/SDK gate while
+  preserving verified artifact provenance.
+- [ ] Resolve npm publication permission blocker; verify registry state.
 - [ ] Publish only after native, CLI and installed SDK conformance passes and
   publication status is accurately recorded for each registry.
 

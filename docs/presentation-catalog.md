@@ -1,10 +1,8 @@
 # Presentation catalog contract — 0.1.4 development
 
-Status: experimental catalog 1.0 declarations. The native C++ parser and authoring
-schema are implemented on the 0.1.4 development branch. The latest GitHub/PyPI/JVM
-release is 0.1.3. Automatic detection, locator generation and selective asset I/O
-remain [roadmap](../ROADMAP.md) work. See the [architecture](design/presentation-assets.md)
-for the intended end-to-end behavior.
+Status: experimental source implementation, unreleased. Catalog parsing,
+deterministic generation, selective reads, CLI and SDK access are implemented;
+final CI acceptance is pending. Latest recorded GitHub/PyPI/JVM release: 0.1.3.
 
 ## Storage and versioning
 
@@ -77,9 +75,8 @@ exceeded budgets throw `Code::resource_limit`.
 This function performs **no file I/O**. It does not check a container's physical
 size/payload bounds, inspect the TOC, compare resource bytes to hashes, validate
 the plugin profile or authenticate a publisher. A valid catalog declaration is
-not a valid/verified package. Future asset reads must add all necessary source-
-range and content checks before returning bytes. No discovery handle or asset
-export command is available yet, and bindings do not expose this new helper yet.
+not a valid/verified package. Use the separate discovery API below for checked ranges and selected bytes.
+The declaration parser remains a no-I/O operation.
 
 ## Authoring schema and vectors
 
@@ -99,3 +96,106 @@ Shared [vectors](../tests/presentation/catalog-cases.json) record structural
 schema expectations separately from native error codes. The native test builds
 YLSpec values through YLSpec's own API; it does not add a second container parser.
 Positive declaration fixtures do not claim to contain matching file bytes.
+
+
+## Build and use the presentation catalog
+
+```sh
+ylplugin create --manifest plugin.ylspec --root resources --project-root . --output plugin.ylplugin
+ylplugin presentation plugin.ylplugin --json
+ylplugin asset plugin.ylplugin --asset readme --output preview.md
+ylplugin presentation-check plugin.ylplugin
+```
+
+Automatic detection is opt-in with an explicit project root. Documents search
+root, .github, docs; icons search root, assets, icons, .github. Candidate names
+are bounded and ASCII case-insensitive; ambiguous aliases, links/reparse points
+and unsafe paths are rejected. A build report lists selected and skipped files.
+Up to 16384 directory entries per search directory are considered. LICENSE and
+COPYING companions can coexist.
+
+`--presentation-plan roles.json` selects a source path, list or null to exclude
+a role. An object can map a source name to a portable package resource:
+
+```json
+{
+  "icon": "assets/logo.png",
+  "readme": {"source":"docs/Overview.md","resource":"docs/README.md"},
+  "license": ["LICENSE", "COPYING"],
+  "security": null
+}
+```
+
+`--no-presentation` disables detection; it does not erase an explicit catalog
+from the author manifest. Compatible public/store input resources are reused;
+incompatible compression/encryption/variant/extraction policies are errors.
+Unmapped new paths start with presentation/. The project root must be trusted
+author input and not changed concurrently. Text must be valid UTF-8 without
+NUL; PNG/WebP/JPEG signatures are checked, not fully decoded.
+
+The writer generates offsets and hashes from staged bytes and recomputes them
+on repacking/encryption. Explicit valid catalog declarations select resources;
+caller locators are not reused. Private build staging contains pre-encryption
+bytes where encryption is requested; use a trusted private build directory
+and consider abandoned staging after abnormal termination. Signing appends a
+block without moving resources. Older writers cannot regenerate locators.
+
+## Selective discovery API
+
+```cpp
+#include <ylplugin/presentation.hpp>
+ylp::PresentationDiscovery preview("plugin.ylplugin");
+if (preview.catalog()) {
+    auto bytes = preview.read("readme");
+}
+ylp::Package full("plugin.ylplugin");
+ylp::check_presentation_toc(full);
+```
+
+The size + reader constructor retains an exact-range source; keep it immutable
+for the handle lifetime. Discovery reads header/YLSpec only; listing is read-free.
+Selected reads check the full asset hash, bounds, cancellation and encoding.
+C ABI exposes `ylp_presentation_open[_reader]`, `ylp_presentation_catalog`,
+`ylp_presentation_read`, `ylp_presentation_close` and
+`ylp_presentation_check_toc`. Independent `ylp_presentation_limits` preserve
+the existing C limits structure; free returned buffers with `ylp_buffer_free`.
+
+```python
+from ylplugin import Library
+with Library().presentation("plugin.ylplugin") as p:
+    print(p.catalog)
+    readme = p.read("readme")
+```
+
+```js
+import {Presentation} from '@younglionorganization/ylplugin';
+const p = new Presentation('plugin.ylplugin');
+try { console.log(p.catalog); const bytes = p.read('readme'); }
+finally { p.close(); }
+```
+
+```java
+try (var p = YLPlugin.openPresentation("plugin.ylplugin")) {
+    System.out.println(p.catalog());
+    byte[] bytes = p.read("readme");
+}
+```
+
+```kotlin
+openPresentation(Path.of("plugin.ylplugin")) { p ->
+    println(p.catalog())
+    val bytes = p.read("readme")
+}
+```
+
+Python also has `presentation_reader(size, reader)`; Node and JVM offer local
+persistent handles and standalone convenience functions (each opens separately).
+JS native results use bigint for large offsets; Java uses exact Long/BigInteger.
+CLI/C JSON consumers must preserve integer precision themselves.
+
+Catalog scope is presentation-catalog and integrity_status UNVERIFIED.
+Selected bytes are hash-checked, not publisher-authenticated. Explicit TOC
+agreement checks index attributes and locators, not content or publisher trust.
+Full validation, signature verification and preflight are separate. Rendering
+belongs to the host; never execute markup, fetch links or decode unbounded images.
+See [lazy front-page example](../examples/presentation/README.md).
