@@ -27,6 +27,7 @@ extern "C" {
 #define YLP_ABI_VERSION 1
 typedef struct ylp_package ylp_package;
 typedef struct ylp_session ylp_session;
+typedef struct ylp_presentation ylp_presentation;
 typedef enum {
     YLP_OK=0, YLP_INVALID_CONTAINER=1, YLP_UNSUPPORTED_PROFILE=2, YLP_INVALID_METADATA=3,
     YLP_RESOURCE_LIMIT=4, YLP_IO=5, YLP_INTEGRITY=6, YLP_INVALID_SIGNATURE=7,
@@ -63,6 +64,20 @@ YLP_API const char *ylp_version(void);
 YLP_API ylp_status ylp_read_metadata(const char *path, const ylp_limits*, ylp_buffer *out, ylp_error*);
 YLP_API ylp_status ylp_read_metadata_reader(uint64_t size, ylp_read_at_fn, void *context,
                                           const ylp_limits*, ylp_buffer *out, ylp_error*);
+/* Independent, versioned presentation budgets; existing ylp_limits is unchanged. */
+typedef struct {
+    uint32_t struct_size, abi_version;
+    uint64_t entries, text, icon, total;
+} ylp_presentation_limits;
+YLP_API ylp_presentation_limits ylp_default_presentation_limits(void);
+/* A reader and its context must remain valid until the handle is closed.
+   All reads must belong to the same immutable package snapshot. */
+YLP_API ylp_status ylp_presentation_open(const char* path, const ylp_limits*, const ylp_presentation_limits*, ylp_cancel_fn, void*, ylp_presentation**, ylp_error*);
+YLP_API ylp_status ylp_presentation_open_reader(uint64_t size, ylp_read_at_fn, void*, const ylp_limits*, const ylp_presentation_limits*, ylp_cancel_fn, void*, ylp_presentation**, ylp_error*);
+YLP_API ylp_status ylp_presentation_catalog(const ylp_presentation*, ylp_buffer*, ylp_error*);
+YLP_API ylp_status ylp_presentation_read(const ylp_presentation*, const char* id, ylp_cancel_fn, void*, ylp_buffer*, ylp_error*);
+YLP_API void ylp_presentation_close(ylp_presentation*);
+YLP_API ylp_status ylp_presentation_check_toc(const ylp_package*, const ylp_presentation_limits*, ylp_error*);
 YLP_API ylp_limits ylp_default_limits(void);
 YLP_API void ylp_buffer_free(ylp_buffer*);
 YLP_API ylp_status ylp_open(const char *path, const ylp_limits*, ylp_package **out, ylp_error*);

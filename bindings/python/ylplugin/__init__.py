@@ -60,6 +60,27 @@ def _limits(value: Limits):
                    for field in ("metadata", "toc", "records", "record", "total", "ratio")])
 
 
+@dataclass(frozen=True)
+class PresentationLimits:
+    entries: int = 64
+    text: int = 1024 * 1024
+    icon: int = 2 * 1024 * 1024
+    total: int = 16 * 1024 * 1024
+
+
+class _PresentationLimits(C.Structure):
+    _fields_ = [("struct_size", C.c_uint32), ("abi_version", C.c_uint32)] + [
+        (name, C.c_uint64) for name in ("entries", "text", "icon", "total")]
+
+
+def _presentation_limits(value: PresentationLimits):
+    if not isinstance(value, PresentationLimits):
+        raise TypeError("presentation_limits must be PresentationLimits")
+    return _PresentationLimits(C.sizeof(_PresentationLimits), 1, *[
+        _integer(getattr(value, field), 2**64 - 1, field)
+        for field in ("entries", "text", "icon", "total")])
+
+
 class Error(ValueError):
     def __init__(self, code: int, message: str):
         self.code = code
@@ -139,6 +160,12 @@ class Library:
             "ylp_metadata": ([p, b, e], C.c_int),
             "ylp_read_metadata": ([s, p, b, e], C.c_int),
             "ylp_read_metadata_reader": ([C.c_uint64, _ReadAt, p, p, b, e], C.c_int),
+            "ylp_presentation_open": ([s, p, p, _Cancel, p, C.POINTER(p), e], C.c_int),
+            "ylp_presentation_open_reader": ([C.c_uint64, _ReadAt, p, p, p, _Cancel, p, C.POINTER(p), e], C.c_int),
+            "ylp_presentation_catalog": ([p, b, e], C.c_int),
+            "ylp_presentation_read": ([p, s, _Cancel, p, b, e], C.c_int),
+            "ylp_presentation_close": ([p], None),
+            "ylp_presentation_check_toc": ([p, p, e], C.c_int),
             "ylp_target_count": ([p], n),
             "ylp_entrypoint_count": ([p], n),
             "ylp_target_at": ([p, n, b, e], C.c_int),
@@ -206,6 +233,16 @@ class Library:
                 raise errors[0]
             raise
 
+    def presentation(self, path, *, limits: Limits = Limits(),
+                     presentation_limits: PresentationLimits = PresentationLimits(), cancel=None) -> Presentation:
+        return Presentation(self, path=path, limits=limits, presentation_limits=presentation_limits, cancel=cancel)
+
+    def presentation_reader(self, size: int, reader: Callable[[int, int], bytes], *,
+                            limits: Limits = Limits(), presentation_limits: PresentationLimits = PresentationLimits(),
+                            cancel=None) -> Presentation:
+        return Presentation(self, size=size, reader=reader, limits=limits,
+                            presentation_limits=presentation_limits, cancel=cancel)
+
     def create(self, output, manifest: str, resources: list[dict], *, keys: KeyProvider | None = None, cancel=None):
         provider, cancellation = _key(keys), _cancel(cancel)
         self._call("ylp_create", _path(output), _text(manifest),
@@ -217,6 +254,80 @@ class Library:
             self._call("ylp_sign", _path(source), _path(output), _text(key_id), secret, len(private_pem))
         finally:
             C.memset(secret, 0, len(secret))
+
+
+class Presentation:
+    """Exact-range discovery. Neither descriptors nor hash-checked bytes establish publisher trust."""
+    def __init__(self, library, *, path=None, size=None, reader=None, limits=Limits(),
+                 presentation_limits=PresentationLimits(), cancel=None):
+        self.library, self._handle = library, C.c_void_p()
+        self._lock, self._busy = threading.RLock(), False
+        self._reader, self._errors = None, []
+        l, pl, cancellation = _limits(limits), _presentation_limits(presentation_limits), _cancel(cancel)
+        args = (C.byref(l), C.byref(pl), cancellation, None, C.byref(self._handle))
+        if reader is None:
+            library._call("ylp_presentation_open", _path(path), *args)
+        else:
+            _integer(size, 2**64 - 1, "size")
+            if not callable(reader):
+                raise TypeError("reader must be callable")
+            errors = self._errors
+            def read(_context, offset, destination, count):
+                try:
+                    data = reader(offset, count)
+                    if not isinstance(data, bytes) or len(data) != count:
+                        raise ValueError("reader must return exactly the requested bytes")
+                    C.memmove(destination, data, count)
+                    return 0
+                except BaseException as error:
+                    errors.append(error)
+                    return 1
+            self._reader = _ReadAt(read)
+            try:
+                library._call("ylp_presentation_open_reader", size, self._reader, None, *args)
+            except Error:
+                if errors:
+                    raise errors.pop(0)
+                raise
+    def __enter__(self):
+        return self
+    def __exit__(self, *_):
+        self.close()
+    def __del__(self):
+        self.close()
+    def close(self):
+        if not getattr(self, "_handle", None):
+            return
+        with self._lock:
+            if self._busy:
+                raise RuntimeError("cannot close presentation during a callback")
+            if self._handle:
+                self.library.native.ylp_presentation_close(self._handle)
+                self._handle = C.c_void_p()
+                self._reader = None
+    @contextmanager
+    def _using(self):
+        with self._lock:
+            if not self._handle or self._busy:
+                raise RuntimeError("presentation closed or reentrant operation")
+            self._busy = True
+            self._errors.clear()
+            try:
+                yield self._handle
+            except Error:
+                if self._errors:
+                    raise self._errors.pop(0)
+                raise
+            finally:
+                self._busy = False
+    @property
+    def catalog(self) -> dict:
+        with self._using() as handle:
+            return json.loads(self.library._buffer("ylp_presentation_catalog", handle))
+    def read(self, asset_id: str, *, cancel=None) -> bytes:
+        cancellation = _cancel(cancel)
+        with self._using() as handle:
+            return self.library._buffer("ylp_presentation_read", handle, _text(asset_id), cancellation, None)
 
 
 class Package:
@@ -265,6 +376,11 @@ class Package:
     @property
     def metadata(self) -> str:
         return self._buffer("ylp_metadata").decode()
+
+    def check_presentation_toc(self, presentation_limits: PresentationLimits = PresentationLimits()):
+        value = _presentation_limits(presentation_limits)
+        with self._using() as handle:
+            self.library._call("ylp_presentation_check_toc", handle, C.byref(value))
 
     def inspect(self) -> dict:
         return json.loads(self._buffer("ylp_inspect"))

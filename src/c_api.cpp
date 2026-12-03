@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include <ylplugin/ylplugin.h>
+#include <ylplugin/presentation.hpp>
 #include "internal.hpp"
 #include <cstdlib>
 #include <cstring>
 
 struct ylp_package { ylp::Package value; explicit ylp_package(ylp::Package p):value(std::move(p)) {} };
+struct ylp_presentation { ylp::PresentationDiscovery value; explicit ylp_presentation(ylp::PresentationDiscovery p):value(std::move(p)) {} };
 struct ylp_session { ylp::Session value; ylp_session(ylp::Package p,ylp::Host h):value(std::move(p),std::move(h),ylp::data_adapter()) {} };
 namespace {
 template<class Fn> ylp_status guard(ylp_error* error,Fn fn) noexcept {
@@ -29,6 +31,11 @@ ylp::Limits limits(const ylp_limits* v) {
     if(!v) return {};
     check(v->struct_size==sizeof(*v)&&v->abi_version==YLP_ABI_VERSION);
     return {v->metadata,v->toc,v->records,v->record,v->total,v->ratio};
+}
+ylp::PresentationLimits presentation_limits(const ylp_presentation_limits* v) {
+    if(!v)return {};
+    check(v->struct_size==sizeof(*v)&&v->abi_version==YLP_ABI_VERSION);
+    return {v->entries,v->text,v->icon,v->total};
 }
 ylp::KeyProvider keys(ylp_key_fn fn,void* c) {
     if(!fn) return {};
@@ -57,6 +64,29 @@ ylp_status ylp_read_metadata_reader(uint64_t size,ylp_read_at_fn reader,void* ct
     empty(out);return guard(e,[&]{check(reader&&out);buffer(out,ylp::read_metadata(size,[reader,ctx](uint64_t offset,std::span<uint8_t> data){
         ylp::require(reader(ctx,offset,data.data(),data.size())==0,ylp::Code::io,"metadata read_at callback failed");
     },limits(l)));});
+}
+ylp_presentation_limits ylp_default_presentation_limits(void) {
+    ylp::PresentationLimits l;return {sizeof(ylp_presentation_limits),YLP_ABI_VERSION,l.entries,l.text,l.icon,l.total};
+}
+ylp_status ylp_presentation_open(const char* path,const ylp_limits* l,const ylp_presentation_limits* pl,ylp_cancel_fn fn,void* ctx,ylp_presentation** out,ylp_error* e) {
+    if(out)*out=nullptr;
+    return guard(e,[&]{check(path&&out);*out=new ylp_presentation(ylp::PresentationDiscovery(utf8_path(path),limits(l),presentation_limits(pl),cancel(fn,ctx)));});
+}
+ylp_status ylp_presentation_open_reader(uint64_t size,ylp_read_at_fn reader,void* reader_ctx,const ylp_limits* l,const ylp_presentation_limits* pl,ylp_cancel_fn fn,void* ctx,ylp_presentation** out,ylp_error* e) {
+    if(out)*out=nullptr;
+    return guard(e,[&]{check(reader&&out);*out=new ylp_presentation(ylp::PresentationDiscovery(size,[reader,reader_ctx](uint64_t offset,std::span<uint8_t> bytes){
+        ylp::require(reader(reader_ctx,offset,bytes.data(),bytes.size())==0,ylp::Code::io,"presentation read_at callback failed");
+    },limits(l),presentation_limits(pl),cancel(fn,ctx)));});
+}
+ylp_status ylp_presentation_catalog(const ylp_presentation* p,ylp_buffer* out,ylp_error* e) {
+    empty(out);return guard(e,[&]{check(p&&out);buffer(out,ylp::presentation_json(p->value.catalog()).dump());});
+}
+ylp_status ylp_presentation_read(const ylp_presentation* p,const char* id,ylp_cancel_fn fn,void* ctx,ylp_buffer* out,ylp_error* e) {
+    empty(out);return guard(e,[&]{check(p&&id&&out);buffer(out,p->value.read(id,cancel(fn,ctx)));});
+}
+void ylp_presentation_close(ylp_presentation* p){delete p;}
+ylp_status ylp_presentation_check_toc(const ylp_package* p,const ylp_presentation_limits* pl,ylp_error* e) {
+    return guard(e,[&]{check(p);ylp::check_presentation_toc(p->value,presentation_limits(pl));});
 }
 ylp_limits ylp_default_limits(void) { ylp::Limits l; return {sizeof(ylp_limits),YLP_ABI_VERSION,l.metadata,l.toc,l.records,l.record,l.total,l.ratio}; }
 void ylp_buffer_free(ylp_buffer* out) { if(out) { std::free(out->data); *out={}; } }
