@@ -108,7 +108,20 @@ std::vector<Input> plan(const Args& a) {
 std::string generic_path(const std::filesystem::path& path) {
     auto u=path.generic_u8string();return {reinterpret_cast<const char*>(u.data()),u.size()};
 }
-std::optional<PresentationCatalog> detect_presentation(const Args& args,std::vector<Input>& inputs) {
+std::string ascii_lower(std::string name) {
+    for(auto& ch:name)if(ch>='A'&&ch<='Z')ch=static_cast<char>(ch-'A'+'a');
+    return name;
+}
+bool linked_path(const std::filesystem::path& path,const std::filesystem::file_status& status) {
+    if(std::filesystem::is_symlink(status))return true;
+#ifdef _WIN32
+    const auto attributes=GetFileAttributesW(path.c_str());
+    return attributes!=INVALID_FILE_ATTRIBUTES&&(attributes&FILE_ATTRIBUTE_REPARSE_POINT)!=0;
+#else
+    (void)path;return false;
+#endif
+}
+std::optional<PresentationCatalog> detect_presentation(const Args& args,std::vector<Input>& inputs,Json& report) {
     const auto project=args.option("--project-root"),config=args.option("--presentation-plan");
     if(args.flags.contains("--no-presentation")) {
         if(!config.empty())throw Error(Code::invalid_metadata,"--no-presentation conflicts with --presentation-plan");
@@ -121,9 +134,9 @@ std::optional<PresentationCatalog> detect_presentation(const Args& args,std::vec
     const auto root=std::filesystem::canonical(fs(project));
     if(!std::filesystem::is_directory(root))throw Error(Code::io,"project root must be a directory");
     const std::map<std::string,std::vector<std::string>> conventional={
-        {"icon",{"icon.png","icon.webp","icon.jpg","icon.jpeg"}},
-        {"readme",{"README.md","README.txt","README"}},
-        {"license",{"LICENSE","LICENSE.md","LICENSE.txt","LICENCE","COPYING"}},
+        {"icon",{"icon.png","icon.webp","icon.jpg","icon.jpeg","logo.png","logo.webp","logo.jpg","logo.jpeg"}},
+        {"readme",{"README.md","README.markdown","README.txt","README"}},
+        {"license",{"LICENSE","LICENSE.md","LICENSE.txt","LICENCE","LICENCE.md","LICENCE.txt","COPYING","COPYING.md","COPYING.txt"}},
         {"contributing",{"CONTRIBUTING.md","CONTRIBUTING.txt","CONTRIBUTING"}},
         {"security",{"SECURITY.md","SECURITY.txt","SECURITY"}},
         {"code_of_conduct",{"CODE_OF_CONDUCT.md","CODE_OF_CONDUCT.txt","CODE_OF_CONDUCT"}},
@@ -136,67 +149,109 @@ std::optional<PresentationCatalog> detect_presentation(const Args& args,std::vec
     for(auto it=overrides.begin();it!=overrides.end();++it)
         if(!conventional.contains(it.key()))throw Error(Code::invalid_metadata,"unknown presentation role: "+it.key());
     auto selected=[&](const std::string& relative,bool required)->std::optional<std::filesystem::path>{
-        if(!safe_path(relative))throw Error(Code::invalid_metadata,"unsafe presentation input path");
-        auto candidate=root/fs(relative),current=root;
-        for(const auto& part:fs(relative)) {
+        if(relative.empty()||relative.find('\\')!=std::string::npos||relative.find(':')!=std::string::npos)
+            throw Error(Code::invalid_metadata,"unsafe presentation input path");
+        auto rel=fs(relative);
+        if(rel.is_absolute()||rel.has_root_path())throw Error(Code::invalid_metadata,"presentation path must be relative");
+        auto candidate=root/rel,current=root;
+        for(const auto& part:rel) {
+            if(part.empty()||part=="."||part=="..")throw Error(Code::invalid_metadata,"unsafe presentation path component");
             current/=part;
             auto status=std::filesystem::symlink_status(current);
-            if(std::filesystem::is_symlink(status))throw Error(Code::permission,"presentation input symlink rejected");
+            if(linked_path(current,status))throw Error(Code::permission,"presentation input link rejected");
             if(!std::filesystem::exists(status)) {
                 if(required)throw Error(Code::io,"explicit presentation input missing: "+relative);
                 return std::nullopt;
             }
         }
         if(!std::filesystem::is_regular_file(candidate))throw Error(Code::permission,"presentation input must be a regular file");
-        return candidate;
+        const auto canonical=std::filesystem::canonical(candidate);
+        const auto relative_check=canonical.lexically_relative(root);
+        if(relative_check.empty()||relative_check.is_absolute()||*relative_check.begin()=="..")
+            throw Error(Code::permission,"presentation input outside project root");
+        return canonical;
+    };
+    // Cache bounded directory listings only for the explicitly named search locations.
+    std::map<std::string,std::map<std::string,std::vector<std::string>>> listings;
+    auto lookup=[&](const std::string& directory,const std::string& name)->std::optional<std::filesystem::path>{
+        if(!listings.contains(directory)) {
+            auto& list=listings[directory];
+            const auto dir=directory.empty()?root:root/fs(directory);
+            auto status=std::filesystem::symlink_status(dir);
+            if(linked_path(dir,status))throw Error(Code::permission,"presentation search directory link rejected");
+            if(std::filesystem::exists(status)&&std::filesystem::is_directory(status)) {
+                size_t count=0;
+                for(const auto& entry:std::filesystem::directory_iterator(dir)) {
+                    if(++count>16384)throw Error(Code::resource_limit,"presentation search directory entry limit exceeded");
+                    auto filename=generic_path(entry.path().filename());
+                    list[ascii_lower(filename)].push_back(std::move(filename));
+                }
+            }
+        }
+        const auto& list=listings.at(directory);
+        auto match=list.find(ascii_lower(name));
+        if(match==list.end())return std::nullopt;
+        if(match->second.size()!=1)throw Error(Code::invalid_metadata,"ambiguous case-aliased presentation filename: "+name);
+        return selected(directory.empty()?match->second.front():directory+"/"+match->second.front(),true);
     };
     PresentationCatalog catalog;catalog.version="1.0";
-    auto add=[&](const std::string& role,const std::string& id,const std::filesystem::path& file) {
+    struct Choice {std::filesystem::path file;std::string resource;};
+    auto add=[&](const std::string& role,const std::string& id,const Choice& choice) {
+        const auto& file=choice.file;
         PresentationAsset asset;asset.role=role;asset.id=id;
-        auto ext=generic_path(file.extension());for(auto& ch:ext)if(ch>='A'&&ch<='Z')ch=static_cast<char>(ch-'A'+'a');
+        auto ext=ascii_lower(generic_path(file.extension()));
         if(role=="icon") {
             if(ext==".png"){asset.format="png";asset.media_type="image/png";}
             else if(ext==".webp"){asset.format="webp";asset.media_type="image/webp";}
             else if(ext==".jpg"||ext==".jpeg"){asset.format="jpeg";asset.media_type="image/jpeg";}
             else throw Error(Code::invalid_metadata,"unsupported presentation icon format");
         } else {
-            asset.encoding="utf-8";asset.format=ext==".md"?"markdown":"text";
-            asset.media_type=ext==".md"?"text/markdown":"text/plain";
+            asset.encoding="utf-8";asset.format=(ext==".md"||ext==".markdown")?"markdown":"text";
+            asset.media_type=asset.format=="markdown"?"text/markdown":"text/plain";
         }
         auto it=std::find_if(inputs.begin(),inputs.end(),[&](const Input& in){
-            return std::filesystem::equivalent(in.file,file);
+            return (choice.resource.empty()||in.path==choice.resource)&&std::filesystem::equivalent(in.file,file);
         });
         if(it!=inputs.end()) {
-            if(!args.option("--plan").empty()&&(it->compression||!it->key_id.empty()||
-                !it->variant.empty()||it->extraction==2||
-                (it->media!="application/octet-stream"&&it->media!=asset.media_type)))
-                throw Error(Code::invalid_metadata,"explicit resource policy conflicts with presentation");
-            if(!it->variant.empty()||it->extraction==2)throw Error(Code::invalid_metadata,"presentation resource must be public");
-            it->compression=0;it->key_id.clear();it->media=asset.media_type;asset.resource=it->path;
+            if(it->compression||!it->key_id.empty()||!it->variant.empty()||it->extraction==2||
+                (it->media!="application/octet-stream"&&it->media!=asset.media_type))
+                throw Error(Code::invalid_metadata,"resource policy conflicts with public store presentation; use an explicit plan");
+            it->media=asset.media_type;asset.resource=it->path;
         } else {
             Input in;in.file=file;in.media=asset.media_type;
-            in.path="presentation/"+generic_path(std::filesystem::relative(file,root));
+            in.path=choice.resource.empty()?"presentation/"+generic_path(std::filesystem::relative(file,root)):choice.resource;
+            if(!safe_path(in.path))throw Error(Code::invalid_metadata,"presentation package path must be portable; specify resource mapping");
             asset.resource=in.path;inputs.push_back(std::move(in));
         }
+        report["selected"].push_back({{"id",id},{"role",role},{"resource",asset.resource},{"source",generic_path(std::filesystem::relative(file,root))}});
         catalog.assets.push_back(std::move(asset));
     };
     for(const auto& [role,names]:conventional) {
-        std::vector<std::filesystem::path> files;
+        std::vector<Choice> files;
         if(overrides.contains(role)) {
             const auto& value=overrides.at(role);
             if(value.is_null())continue;
-            if(value.is_string())files.push_back(*selected(value.get<std::string>(),true));
-            else if(value.is_array()) {
-                for(const auto& item:value)files.push_back(*selected(item.get<std::string>(),true));
-                if(files.empty())continue;
-            } else throw Error(Code::invalid_metadata,"presentation override must be a path, array or null");
+            auto explicit_choice=[&](const Json& item){
+                if(item.is_string())return Choice{*selected(item.get<std::string>(),true),{}};
+                if(!item.is_object()||!item.contains("source")||item.size()>(item.contains("resource")?2u:1u))
+                    throw Error(Code::invalid_metadata,"invalid presentation source mapping");
+                auto resource=item.value("resource",std::string());
+                if(!resource.empty()&&!safe_path(resource))throw Error(Code::invalid_metadata,"unsafe presentation package path");
+                return Choice{*selected(item.at("source").get<std::string>(),true),std::move(resource)};
+            };
+            if(value.is_array())for(const auto& item:value)files.push_back(explicit_choice(item));
+            else files.push_back(explicit_choice(value));
         } else {
-            for(const std::string prefix:{"","docs/",".github/"}) {
-                for(const auto& name:names)if(auto file=selected(prefix+name,false)){files.push_back(*file);break;}
-                if(!files.empty())break;
+            const std::vector<std::string> dirs=role=="icon"?std::vector<std::string>{"","assets","icons",".github"}:
+                                                               std::vector<std::string>{"",".github","docs"};
+            for(const auto& dir:dirs)for(const auto& name:names)if(auto file=lookup(dir,name)) {
+                if(files.empty())files.push_back({*file,{}});
+                else if(role=="license"&&ascii_lower(generic_path(file->filename())).starts_with("copying")&&
+                        std::none_of(files.begin(),files.end(),[&](const Choice& existing){
+                            return ascii_lower(generic_path(existing.file.filename())).starts_with("copying");
+                        }))files.push_back({*file,{}});
+                else report["skipped"].push_back({{"role",role},{"source",generic_path(std::filesystem::relative(*file,root))}});
             }
-            if(role=="license"&&!files.empty()&&files.front().filename()!="COPYING")
-                if(auto companion=selected("COPYING",false))files.push_back(*companion);
         }
         for(size_t i=0;i<files.size();++i) {
             auto id=i?role+"-"+std::to_string(i+1):role;
@@ -281,10 +336,13 @@ int run(const Args& a) {
             if(keys)in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
         }
         BuildOptions options;options.keys=keys;options.cancel=cancellation;
-        auto catalog=detect_presentation(a,inputs);
+        Json presentation_report={{"selected",Json::array()},{"skipped",Json::array()}};
+        auto catalog=detect_presentation(a,inputs,presentation_report);
         if(catalog)create_presented(fs(a.required("--output")),manifest,std::move(inputs),std::move(*catalog),options);
         else create(fs(a.required("--output")),manifest,std::move(inputs),options);
-        print({{"status","CREATED"},{"output",a.required("--output")}});return 0;
+        Json result={{"status","CREATED"},{"output",a.required("--output")}};
+        if(!a.option("--project-root").empty())result["presentation"]=std::move(presentation_report);
+        print(result);return 0;
     }
     Package p(fs(a.input()));
     if(a.command=="inspect")print(p.inspect());
