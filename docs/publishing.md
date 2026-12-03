@@ -46,7 +46,8 @@ this workflow does not claim an unconfigured OIDC publisher already exists.
    collates third-party notices. Its package job emits `registry-distributions`:
    npm tarball, Python wheels, Central bundle, `libraries.json` and `SHA256SUMS`.
 3. Publish the matching GitHub Release through **publish-verified-release** using
-   a successful core run. The tag must refer to the same commit as the language
+   a successful core run. For 0.1.4 and later also supply the successful same-commit
+   language-libraries run ID; release gates enforce both matrices. The tag must refer to the same commit as the language
    artifacts. This release operation does not upload registry packages.
 4. Run **publish-registry-libraries** manually on main with the language run ID
    and one registry choice. It checks successful main CI, published release/tag,
@@ -96,5 +97,7 @@ then rerun only that failed registry workflow. Do not re-upload the successful
 PyPI/Maven versions or replace GitHub assets/tags. The failure is not reported as
 completed npm publication.
 
-The main branch continues as 0.1.4 development. Select v0.1.3 and registry version
+The main branch continues as 0.1.4 development. The version-controlled
+[release plan](../releases/v0.1.4.json) and [candidate notes](releases/v0.1.4.md)
+are included in the immutable source archive; neither constitutes publication. Select v0.1.3 and registry version
 0.1.3 for released core/CLI behavior; its source and published binaries stay immutable.

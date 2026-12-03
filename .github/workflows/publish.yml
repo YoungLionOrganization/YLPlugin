@@ -5,10 +5,13 @@ on:
       run_id:
         description: Successful build-and-conformance run supplying release assets
         required: true
+      language_run_id:
+        description: Successful same-commit language-libraries run (required for v0.1.4+)
+        required: false
       tag:
         description: Version tag matching the artifact manifest
         required: true
-        default: v0.1.3
+        default: v0.1.4
 permissions:
   contents: write
   actions: read
@@ -33,5 +36,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_RUN_ID: ${{ inputs.run_id }}
+          RELEASE_LANGUAGE_RUN_ID: ${{ inputs.language_run_id }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: python tools/publish_release.py

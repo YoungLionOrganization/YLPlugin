@@ -27,6 +27,14 @@ sample = output / "demo.ylplugin"
 sample.write_bytes((root / "examples/artifacts/demo.ylplugin").read_bytes())
 assets = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in sorted(output.iterdir()) if path.is_file()}
 manifest = {"version": version, "commit": commit, "kind": "experimental-source-and-python-facade", "sha256": assets}
+plan_path=root/"releases"/f"v{version}.json"
+if plan_path.is_file():
+    plan=json.loads(plan_path.read_text())
+    assert plan["version"]==version and plan["tag"]=="v"+version
+    assert plan["notes"]==f"docs/releases/v{version}.md"
+    assert (root/plan["notes"]).is_file()
+    assert set(plan["required_workflows"])=={".github/workflows/ci.yml",".github/workflows/libraries.yml"}
+    manifest["release_plan"]=plan
 run_id, repository = os.environ.get("GITHUB_RUN_ID"), os.environ.get("GITHUB_REPOSITORY")
 if run_id and repository:
     manifest["workflow_run"] = f"https://github.com/{repository}/actions/runs/{run_id}"
