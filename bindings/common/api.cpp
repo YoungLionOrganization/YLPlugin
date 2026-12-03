@@ -3,6 +3,7 @@
 
 #include "api.hpp"
 #include <ylplugin/ylplugin.h>
+#include <ylplugin/presentation.hpp>
 
 namespace ylp::binding {
 namespace {
@@ -18,6 +19,18 @@ Limits limits_from(const Json& j) {
     check(j.is_object(),"limits must be an object");
     field("metadata",l.metadata);field("toc",l.toc);field("records",l.records);
     field("record",l.record);field("total",l.total);field("ratio",l.ratio);return l;
+}
+PresentationLimits presentation_limits_from(const Json& j) {
+    PresentationLimits l;
+    check(j.is_object(),"presentation limits must be an object");
+    auto field=[&](const char* name,uint64_t& out){
+        if(!j.contains(name))return;
+        const auto& v=j.at(name);
+        check(v.is_number_integer()&&(v.is_number_unsigned()||v.get<int64_t>()>=0),"presentation limits must be nonnegative integers");
+        out=v.get<uint64_t>();
+    };
+    field("entries",l.entries);field("text",l.text);field("icon",l.icon);field("total",l.total);
+    return l;
 }
 std::filesystem::path path(const std::string& text) {
     check(text.find('\0')==std::string::npos,"NUL in filesystem path");
@@ -35,6 +48,13 @@ Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const u
     Busy busy(h);
     if(op=="version")return std::string(ylp_version());
     if(op=="readMetadata")return ylp::read_metadata(path(args.at("path").get<std::string>()),limits_from(args.value("limits",Json::object())));
+    if(op=="presentation"||op=="readPresentationAsset") {
+        PresentationDiscovery discovery(path(args.at("path").get<std::string>()),
+            limits_from(args.value("limits",Json::object())),
+            presentation_limits_from(args.value("presentationLimits",Json::object())),cb.cancel);
+        if(op=="presentation")return presentation_json(discovery.catalog());
+        return discovery.read(args.at("id").get<std::string>(),cb.cancel);
+    }
     if(op=="create") {
         std::vector<Input> inputs;
         for(const auto& j:args.at("resources")) {

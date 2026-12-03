@@ -63,9 +63,15 @@ class Package {
 }
 function create(output, manifest, resources, options) { call(null, 'create', {output, manifest, resources}, options); }
 function readMetadata(path, limits = {}) { return call(null, 'readMetadata', {path, limits}); }
+function presentation(path, limits = {}, presentationLimits = {}, options = {}) {
+  return call(null, 'presentation', {path, limits, presentationLimits}, options);
+}
+function readPresentationAsset(path, id, limits = {}, presentationLimits = {}, options = {}) {
+  return call(null, 'readPresentationAsset', {path, id, limits, presentationLimits}, options);
+}
 function sign(input, output, keyId, privatePem, options) {
   const secret = Buffer.from(privatePem);
   try { call(null, 'sign', {input, output, keyId}, options, secret); }
   finally { secret.fill(0); }
 }
-module.exports = {Package, create, sign, readMetadata, version: metadata.version};
+module.exports = {Package, create, sign, readMetadata, presentation, readPresentationAsset, version: metadata.version};

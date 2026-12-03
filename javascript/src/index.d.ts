@@ -33,7 +33,15 @@ export class Package {
 export function create(output: string, manifest: string, resources: Input[], options?: Options): void;
 /** Header + YLSpec frame only; does not validate TOC, resources or signature. */
 export function readMetadata(path: string, limits?: Limits): string;
+export interface PresentationLimits { entries?: Integer; text?: Integer; icon?: Integer; total?: Integer; }
+export interface PresentationAsset { id: string; role: string; resource: string; media_type: string; format: string; encoding?: string; offset: Integer; length: Integer; sha256: string; }
+export interface PresentationCatalog { version: string; primary: Record<string, string>; assets: PresentationAsset[]; }
+export interface PresentationDiscovery { scope: 'presentation-catalog'; integrity_status: 'UNVERIFIED'; catalog: PresentationCatalog | null; }
+/** Exact metadata read; no publisher authentication or TOC scan. */
+export function presentation(path: string, limits?: Limits, presentationLimits?: PresentationLimits, options?: Options): PresentationDiscovery;
+/** Reads metadata and the requested asset only; validates its declared hash. */
+export function readPresentationAsset(path: string, id: string, limits?: Limits, presentationLimits?: PresentationLimits, options?: Options): Buffer;
 export function sign(input: string, output: string, keyId: string, privatePem: Uint8Array, options?: Options): void;
 export const version: string;
-declare const sdk: {Package: typeof Package; create: typeof create; sign: typeof sign; readMetadata: typeof readMetadata; version: string};
+declare const sdk: {Package: typeof Package; create: typeof create; sign: typeof sign; readMetadata: typeof readMetadata; presentation: typeof presentation; readPresentationAsset: typeof readPresentationAsset; version: string};
 export default sdk;

@@ -15,3 +15,7 @@ fun Plugin.isSupported(host: Map<String, Any>): Boolean = check(host)["status"] 
 
 /** Read only the header and public YLSpec frame; no TOC, payload or signature validation. */
 fun readMetadata(path: Path): String = YLPlugin.readMetadata(path.toString())
+
+/** Lists descriptors without reading asset bodies; publisher remains unverified. */
+fun presentation(path: Path): Map<String, Any> = YLPlugin.presentation(path.toString())
+fun readPresentationAsset(path: Path, id: String): ByteArray = YLPlugin.readPresentationAsset(path.toString(), id)

@@ -15,6 +15,16 @@ public final class YLPlugin {
     public static String readMetadata(String path, Map<String, ?> limits) {
         return (String)Native.invoke(0, "readMetadata", Json.encode(Map.of("path", path, "limits", limits)), null, null, null, null);
     }
+    /** Metadata-only catalog discovery; descriptors are not publisher-authenticated. */
+    public static Map<String, Object> presentation(String path) { return presentation(path, Map.of(), Map.of(), null); }
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> presentation(String path, Map<String, ?> limits, Map<String, ?> presentationLimits, Cancellation cancel) {
+        return (Map<String, Object>)Native.invoke(0, "presentation", Json.encode(Map.of("path", path, "limits", limits, "presentationLimits", presentationLimits)), null, null, null, cancel);
+    }
+    public static byte[] readPresentationAsset(String path, String id) { return readPresentationAsset(path, id, Map.of(), Map.of(), null); }
+    public static byte[] readPresentationAsset(String path, String id, Map<String, ?> limits, Map<String, ?> presentationLimits, Cancellation cancel) {
+        return (byte[])Native.invoke(0, "readPresentationAsset", Json.encode(Map.of("path", path, "id", id, "limits", limits, "presentationLimits", presentationLimits)), null, null, null, cancel);
+    }
     public static Plugin open(String path, Map<String, ?> limits) { return new Plugin(path, limits); }
     public static void create(String output, String manifest, List<? extends Map<String, ?>> resources) { create(output, manifest, resources, null, null); }
     public static void create(String output, String manifest, List<? extends Map<String, ?>> resources, KeyProvider keys, Cancellation cancel) {
