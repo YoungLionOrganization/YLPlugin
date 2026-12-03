@@ -146,6 +146,18 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     rejected(lambda: library.presentation(presented, presentation_limits=PresentationLimits(text=1)), 4)
     with library.presentation(output) as legacy:
         assert legacy.catalog["catalog"] is None
+    example = ROOT / "examples/presentation/frontpage.py"
+    example_env = dict(os.environ, PYTHONPATH=str(ROOT / "bindings/python"))
+    def frontpage(*args):
+        result = subprocess.run([sys.executable, str(example), str(presented), "--library", NATIVE, *map(str,args)],
+                                capture_output=True, text=True, encoding="utf-8", env=example_env)
+        assert result.returncode == 0, result.stderr
+        return result.stdout
+    listing = frontpage()
+    assert "readme:" in listing and "# Plugin overview" not in listing
+    assert "# Plugin overview" in frontpage("--view", "readme")
+    frontpage("--view", "icon", "--icon-output", work / "frontpage-icon.png")
+    assert (work / "frontpage-icon.png").read_bytes() == (project / "icon.png").read_bytes()
     raw = bytearray(presented.read_bytes())
     frame_end = 128 + int.from_bytes(raw[40:48], "little")
     asset = next(a for a in catalog["assets"] if a["id"] == "readme")

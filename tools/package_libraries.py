@@ -51,6 +51,17 @@ with tempfile.TemporaryDirectory(prefix='ylplugin-npm-install-') as temporary:
     subprocess.run(['node','-e',script,str(presented)],cwd=installed,env=env,check=True)
 subprocess.run(['gradle','-p',str(root/'jvm'),'publishAllPublicationsToStagingRepository',':java:smokeTest',':kotlin:smokeTest','--no-daemon'],check=True)
 repository=root/'jvm/build/maven-repository'
+# Compile/run a consumer against the actual staged JARs, not project output.
+jars=[repository/'xyz/younglion'/artifact/version/f'{artifact}-{version}.jar'
+      for artifact in ('ylplugin','ylplugin-natives','ylplugin-kotlin')]
+assert all(jar.is_file() for jar in jars)
+with tempfile.TemporaryDirectory(prefix='ylplugin-jvm-install-') as temporary:
+    installed=Path(temporary)
+    classpath=os.pathsep.join(map(str,jars))
+    source=root/'jvm/java/src/test/java/xyz/younglion/ylplugin/SmokeTest.java'
+    subprocess.run(['javac','--release','11','-encoding','UTF-8','-cp',classpath,'-d',str(installed),str(source)],check=True)
+    subprocess.run(['java','-cp',os.pathsep.join([str(installed),classpath]),'xyz.younglion.ylplugin.SmokeTest',str(root)],check=True)
+subprocess.run(['gradle','-p',str(root/'jvm'),':kotlin:stagedSmokeTest','--no-daemon'],check=True)
 with zipfile.ZipFile(args.output/f'ylplugin-jvm-{version}.zip','w',zipfile.ZIP_DEFLATED) as bundle:
     for path in sorted(repository.rglob('*')):
         if path.is_file() and path.suffix in ('.jar','.pom','.module') and version in path.parts:

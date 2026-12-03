@@ -13,4 +13,17 @@ tasks.register<JavaExec>("smokeTest") {
     systemProperty("ylplugin.native.path", System.getProperty("ylplugin.native.path", ""))
     args(rootProject.projectDir.parentFile.absolutePath)
 }
+// The staging task consumes the published Kotlin/Java/native JARs, rather than
+// the corresponding project main output directories.
+tasks.register<JavaExec>("stagedSmokeTest") {
+    dependsOn(tasks.testClasses)
+    val repository = rootProject.layout.buildDirectory.dir("maven-repository").get().asFile
+    val staged = listOf("ylplugin", "ylplugin-kotlin", "ylplugin-natives").map { artifact ->
+        repository.resolve("xyz/younglion/$artifact/$version/$artifact-$version.jar")
+    }
+    classpath = files(sourceSets.test.get().output, staged) +
+        configurations.testRuntimeClasspath.get().filter { it.name.startsWith("kotlin-stdlib") || it.name.startsWith("annotations-") }
+    mainClass.set("xyz.younglion.ylplugin.kotlin.SmokeTestKt")
+    args(rootProject.projectDir.parentFile.absolutePath)
+}
 publishing { publications { create<MavenPublication>("library") { artifactId = "ylplugin-kotlin"; from(components["java"]); artifact(docs) } } }
