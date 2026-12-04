@@ -226,6 +226,31 @@ named security milestone to fix a security defect.
 - [ ] Publish only after native, CLI and installed SDK conformance passes and
   publication status is accurately recorded for each registry.
 
+### 0.1.5 — Encryption Agility
+
+See [encryption research and architecture](docs/design/encryption-agility.md).
+The SDK version changes independently of the container and C ABI. Public
+metadata, header, TOC and presentation resources are non-negotiable.
+
+- [x] Research 10+ AEAD cipher suites and distinct key encapsulation methods.
+- [ ] Implement per-resource selectable encryption with stable suite IDs and
+  fail-closed reader behavior. Preserve legacy AES-256-GCM bytes exactly.
+- [ ] Implement domain-separated key derivation for new suites and strict
+  nonce, tag, key and per-suite size constraints.
+- [ ] Add a versioned encryption envelope for extended nonces/tags and hybrid
+  profiles; preserve public metadata-only discovery without a license.
+- [ ] Support mixed resource algorithms and reviewed, bounded two-layer
+  profiles; do not permit arbitrary cryptographic stacking.
+- [ ] Evaluate HPKE and ML-KEM based envelope encryption separately from AEAD.
+- [ ] Expose suite selection, capabilities and identical errors in CLI and
+  all SDKs; maintain existing C ABI structures.
+- [ ] Known-answer tests, corruption/downgrade tests, no-key metadata and
+  presentation tests, cross-language/OS and installed artifact verification.
+- [ ] Benchmark CPU, memory, package overhead and dependency footprint on
+  x86_64 and ARM64; gate optional providers and unsupported platform builds.
+- [ ] Independently review format, crypto implementation and migration before
+  enabling hybrid profiles or publishing v0.1.5.
+
 ### 0.2.0 — Performance Update
 
 #### Chunk-based resources and streaming

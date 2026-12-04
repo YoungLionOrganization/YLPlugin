@@ -51,3 +51,5 @@ execute are separate decisions.
 Container 1.0 and profile 1.0 remain independent of SDK 0.1.x. The 0.1.1 language
 work does not change the wire layout, assign permission meanings or alter the
 existing YLSpec/LeoMiniGames loaders.
+
+| 0.1.5 encryption-agility research and proposed profiles | [Encryption design](design/encryption-agility.md) |
