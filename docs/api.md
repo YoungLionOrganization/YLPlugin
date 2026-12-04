@@ -1,6 +1,6 @@
 # SDK, ownership and bindings
 
-## Metadata discovery (0.1.3)
+## Metadata discovery (0.1.4)
 
 `ylp::read_metadata(path, limits)` and its `(size, reader, limits)` overload read
 only the fixed header and YLSpec frame. The C ABI exposes `ylp_read_metadata` and
@@ -131,15 +131,14 @@ uses Long/BigInteger and Python uses int. Per-handle ownership prevents callback
 close/reentry. See [JS/TS](javascript-api.md), [Java](java-api.md),
 [Kotlin](kotlin-api.md) and [Python](python-api.md) for actual frontend coverage.
 
-## Experimental presentation declarations — 0.1.4 development
+## Experimental presentation declarations — 0.1.4
 
 `parse_presentation_catalog` in `ylplugin/presentation.hpp` validates and copies
 a namespaced catalog from an already parsed YLSpec document. It performs no file
 I/O. See the [catalog contract](presentation-catalog.md) for limits, ownership,
-errors and the distinction from actual asset reads. This helper is absent from
-0.1.3 and does not expose a C/JS/JVM/Python asset API yet.
+errors and the distinction from actual asset reads. The separate discovery API is available in the released 0.1.4 SDK across all current languages.
 
-### Presentation discovery and writer (0.1.4 source)
+### Presentation discovery and writer (0.1.4)
 
 Include `ylplugin/presentation.hpp`. `PresentationDiscovery(path)` or the
 size + exact-reader constructor lists descriptors through `catalog()` and

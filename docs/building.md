@@ -1,6 +1,6 @@
 # Building, testing and installing
 
-For **0.1.3**, see [metadata-only discovery](metadata-only.md)
+For **0.1.4**, see [metadata-only discovery](metadata-only.md)
 and [bundled core/CLI installation](installation-cli.md). These additions
 are absent from 0.1.2.
 
@@ -47,7 +47,7 @@ installed export (`YLPlugin::qt` is the in-tree alias). Shared library runtime
 search paths/DLL deployment are the host's responsibility. The project does not
 depend on LeoMiniGames or require its source in SDK consumers.
 
-This guide targets 0.1.3; source builds and facades must come from a matching checkout.
+This guide targets 0.1.4; source builds and facades must come from a matching checkout.
 Use matching source/native/facade versions. From 0.1.3, changing `VERSION`
 automatically triggers CMake reconfiguration in an existing build directory.
 

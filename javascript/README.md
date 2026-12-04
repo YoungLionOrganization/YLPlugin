@@ -1,15 +1,13 @@
 # YLPlugin for JavaScript and TypeScript
 
-**npm publication status:** 0.1.3 is awaiting token write permissions. npm's public
-latest is 0.1.2; new metadata/CLI APIs require the matching 0.1.3 source build until
-the upload succeeds. See the [publication record](../docs/publishing.md#version-013-publication).
+**npm publication status:** 0.1.4 upload failed with E404. Use the verified 0.1.4 SDK tarball or matching source build until package write access is restored.
 
-For **0.1.3**, see [metadata-only discovery](../docs/metadata-only.md)
+For **0.1.4**, see [metadata-only discovery](../docs/metadata-only.md)
 and [bundled core/CLI installation](../docs/installation-cli.md). These additions
 are absent from 0.1.2.
 
 Node-API SDK for the native container, with ESM/CommonJS declarations and exact
-bigint support. Package: `@younglionorganization/ylplugin` 0.1.3. Publication uses verified CI
+bigint support. Package: `@younglionorganization/ylplugin` 0.1.4. Publication uses verified CI
 artifacts through the manual release pipeline.
 
 ```js

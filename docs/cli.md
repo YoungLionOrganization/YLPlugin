@@ -1,6 +1,6 @@
 # CLI reference
 
-## Metadata-only command and package installation (0.1.3)
+## Metadata-only command and package installation (0.1.4)
 
 `ylplugin metadata FILE` emits canonical TOML and reads only the container header
 and YLSpec frame. `--json` emits `scope: "metadata-only"`,
@@ -101,7 +101,7 @@ Registry publication is deliberately outside CLI commands; use the manual
 [verified publishing workflow](publishing.md), not a plugin-supplied instruction.
 
 
-## Presentation commands (0.1.4 development)
+## Presentation commands (0.1.4)
 
 Use an explicit project root with create/convert to detect presentation files.
 `--presentation-plan roles.json` overrides roles; `--no-presentation` disables

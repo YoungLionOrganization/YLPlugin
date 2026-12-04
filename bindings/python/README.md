@@ -8,10 +8,7 @@ containers, verify resources and signatures, and check host compatibility before
 activating a plugin. Python calls the shared native C/C++ core through a typed
 ctypes API; metadata uses the original native YLSpec parser.
 
-The features below were introduced in **0.1.3**. Main now develops **0.1.4**,
-whose initial presentation declaration validator is C++-only; selective asset
-reads are not implemented yet. The standalone metadata APIs and bundled CLI are
-new in that version; 0.1.2 platform wheels contain the SDK runtime only.
+The current release baseline is **0.1.4**. It includes direct metadata reads, bundled CLI and selective presentation discovery in Python. Use matching native and facade versions.
 
 ## Install the SDK, core and command together
 

@@ -1,6 +1,6 @@
 # Documentation guide
 
-For **0.1.3**, see [metadata-only discovery](metadata-only.md)
+For **0.1.4**, see [metadata-only discovery](metadata-only.md)
 and [bundled core/CLI installation](installation-cli.md). These additions
 are absent from 0.1.2.
 
@@ -25,7 +25,7 @@ execute are separate decisions.
 | Topic | Guide |
 |---|---|
 | Delivery milestones and planned plugin front pages | [Roadmap](../ROADMAP.md) |
-| 0.1.4 source: catalog, writer, discovery and SDK usage | [Catalog contract](presentation-catalog.md) |
+| 0.1.4: catalog, writer, discovery and SDK usage | [Catalog contract](presentation-catalog.md) |
 | Presentation architecture rationale | [Presentation assets](design/presentation-assets.md) |
 | Format, offsets, codecs and cryptographic coverage | [Specification](specification.md) |
 | Profile fields, permissions, version ranges and target selection | [Plugin profile](profile.md) |

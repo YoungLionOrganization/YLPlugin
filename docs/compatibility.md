@@ -1,10 +1,10 @@
 # SDK and platform compatibility
 
 File format 1.0 and profile 1.0 are portable; execution availability belongs to
-the host. SDK 0.1.3 carries LGPLv3 licensing and remains experimental. It does not alter the released
+the host. SDK 0.1.4 carries LGPLv3 licensing and remains experimental. It does not alter the released
 v0.1.0 bytes or claim a stable C++ ABI.
 
-Installation examples target 0.1.3. Its changes retain file/profile 1.0 and C ABI
+Installation examples target 0.1.4. Its changes retain file/profile 1.0 and C ABI
 version 1, but package/runtime version matching still requires the same SDK version.
 
 | Layer | Baseline / limitation |
@@ -34,9 +34,9 @@ Long and larger unsigned values as BigInteger; Python uses exact int. Permission
 integer masks remain restricted by the profile to signed-64 nonnegative values.
 Byte masks and resource buffers remain numeric bytes, not decimal strings.
 
-## Presentation 0.1.4 development
+## Presentation 0.1.4
 
 The optional extension retains container/profile 1.0 and C ABI 1. New C ABI
 calls are additive. Older readers may ignore the extension; older writers
 cannot regenerate locators. Use matching native/facade 0.1.4 builds.
-Final CI and publication are pending; platform and runtime limits remain.
+The release passed 13 CI jobs; see publishing.md for registry status. Platform and runtime limits remain.

@@ -1,12 +1,12 @@
 # SDK installation and the native command
 
-The changes below are new in **0.1.3**. Earlier 0.1.2 wheels and npm/JVM
+The bundled CLI and native SDK behavior below apply to **0.1.4**. Earlier 0.1.2 wheels and npm/JVM
 packages supply the native SDK, but do not register a CLI.
 
 All supported packages carry binaries from the same native core. Installation
 never fetches code in an SDK import hook. Native/package versions must match.
 
-| Package | Core installation | Command entry point in 0.1.3 |
+| Package | Core installation | Command entry point in 0.1.4 |
 |---|---|---|
 | Python platform wheel | Runtime and executable inside wheel | `ylplugin` in Python environment scripts; `python -m ylplugin` also works |
 | npm JS/TS package | Node-API addon and executables in prebuilds | Local dependency: `npx ylplugin`; global install: `ylplugin` on npm's PATH |
