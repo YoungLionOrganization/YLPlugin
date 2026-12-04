@@ -19,6 +19,9 @@ uint64_t align(uint64_t n, uint64_t a);
 void zero(std::span<const uint8_t>);
 Bytes encode_record(const Resource&);
 Bytes sha256(std::span<const uint8_t>);
+uint64_t encryption_overhead(uint8_t suite);
+void check_encryption_size(uint8_t suite,uint64_t encoded_size);
+void prepare_encryption(Resource&);
 Bytes crypt(bool encrypt, std::span<const uint8_t> input, std::span<const uint8_t> aad,
             const std::array<uint8_t,32>& key, Resource&);
 Bytes sign_digest(std::span<const uint8_t> pem, std::span<const uint8_t> message);

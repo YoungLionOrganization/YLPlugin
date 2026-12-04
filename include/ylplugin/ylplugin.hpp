@@ -36,7 +36,26 @@ using KeyProvider = std::function<bool(const std::string&, std::array<uint8_t,32
 // Return false for unknown, revoked or disallowed signing keys.
 using TrustProvider = std::function<bool(const std::string&, std::array<uint8_t,32>&)>;
 // Wire IDs are stable; unknown IDs must never be interpreted as plaintext.
-enum class EncryptionSuite : uint8_t { none=0, aes_256_gcm=1, chacha20_poly1305=2 };
+enum class EncryptionSuite : uint8_t {
+    none=0,
+    aes_256_gcm=1,
+    chacha20_poly1305=2,
+    aes_128_gcm=3,
+    aes_192_gcm=4,
+    aes_128_ccm=5,
+    aes_256_ccm=6,
+    aes_128_gcm_siv=7,
+    aes_256_gcm_siv=8,
+    aes_256_ocb=9,
+    aes_256_siv=10,
+    xchacha20_poly1305=11,
+    aegis_128l=12,
+    aegis_256=13,
+    ascon_aead128=14,
+    aes_256_gcm_chacha20_poly1305=15
+};
+// Provider availability is determined by the running native library.
+Json encryption_suites();
 // Accept a canonical suite name or exact integer ID; reject invalid selectors.
 EncryptionSuite encryption_suite_from_json(const Json&);
 struct Resource {

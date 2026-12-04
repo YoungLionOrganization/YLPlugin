@@ -343,7 +343,7 @@ void Package::Impl::parse() {
                 n==align(128+pathlen+medialen+variantlen+keylen,8)&&n<=b.size(),Code::invalid_container,"invalid TOC string/record lengths");
         b=b.first(static_cast<size_t>(n)); Resource r;
         r.compression=b[4]; r.encryption=b[5]; r.extraction=b[6];
-        require(r.compression<=1&&r.encryption<=static_cast<uint8_t>(EncryptionSuite::chacha20_poly1305)&&r.extraction<=2,Code::unsupported,"unsupported record codec/encryption/extraction");
+        require(r.compression<=1&&r.encryption<=static_cast<uint8_t>(EncryptionSuite::aes_256_gcm_chacha20_poly1305)&&r.extraction<=2,Code::unsupported,"unsupported record codec/encryption/extraction");
         zero(b.subspan(7,1)); zero(b.subspan(44,4)); zero(b.subspan(108,20));
         r.offset=get(b,8,8); r.stored=get(b,16,8); r.size=get(b,24,8); r.alignment=static_cast<uint32_t>(get(b,32,4));
         require(r.alignment>=8&&r.alignment<=4096&&std::has_single_bit(r.alignment),Code::invalid_container,"invalid record alignment");
@@ -357,11 +357,16 @@ void Package::Impl::parse() {
                 Code::invalid_container,"overlapping/out-of-order/out-of-payload record");
         zero(bytes(end,r.offset-end)); end=r.offset+r.stored;
         require(r.size<=limits.record&&r.stored<=limits.record&&r.size<=SIZE_MAX&&r.size<=limits.total-total,Code::resource_limit,"record/aggregate size limit exceeded");
+        const auto overhead=encryption_overhead(r.encryption);
+        require(r.stored>=overhead,Code::invalid_container,"truncated encrypted record");
+        const auto encoded=r.stored-overhead;
+        check_encryption_size(r.encryption,encoded);
+        if(r.encryption>=11){zero(r.nonce);zero(r.tag);}
         total+=r.size;
         if(r.compression) {
             used_features|=1;
-            require(r.size<=1024*1024 || (r.stored>0 && (r.size-1024*1024-1)/r.stored<limits.ratio),Code::resource_limit,"decompression ratio limit");
-        } else require(r.stored==r.size,Code::invalid_container,"store size mismatch");
+            require(r.size<=1024*1024 || (encoded>0 && (r.size-1024*1024-1)/encoded<limits.ratio),Code::resource_limit,"decompression ratio limit");
+        } else require(encoded==r.size,Code::invalid_container,"store size mismatch");
         auto identifier=[](const std::string& s) { return std::all_of(s.begin(),s.end(),[](unsigned char c){
             return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='.'||c=='_'||c=='-';
         }); };
@@ -570,7 +575,7 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
         r.compression=in.compression;
         const auto suite=in.encryption.value_or(in.key_id.empty()?EncryptionSuite::none:EncryptionSuite::aes_256_gcm);
         r.encryption=static_cast<uint8_t>(suite);
-        require(r.encryption<=static_cast<uint8_t>(EncryptionSuite::chacha20_poly1305),Code::unsupported,"unsupported build encryption suite");
+        require(r.encryption<=static_cast<uint8_t>(EncryptionSuite::aes_256_gcm_chacha20_poly1305),Code::unsupported,"unsupported build encryption suite");
         require((r.encryption==0)==in.key_id.empty(),Code::invalid_metadata,"encryption suite and key ID disagree");
         r.extraction=in.extraction; r.alignment=in.alignment;
         require(r.compression<=1&&r.extraction<=2&&r.alignment>=8&&r.alignment<=4096&&std::has_single_bit(r.alignment),Code::invalid_metadata,"unsupported build record options");
@@ -589,8 +594,10 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
             require(!ZSTD_isError(n),Code::integrity,"Zstd compression failed");stored.resize(n);
             require(r.size<=1024*1024 || (stored.size()>0&&(r.size-1024*1024-1)/stored.size()<options.limits.ratio),Code::resource_limit,"build exceeds decompression ratio policy");
         } else stored=std::move(raw);
-        require(stored.size()<=options.limits.record,Code::resource_limit,"stored record limit");
-        r.stored=stored.size();return stored;
+        const auto overhead=encryption_overhead(r.encryption);
+        check_encryption_size(r.encryption,stored.size());
+        require(overhead<=options.limits.record&&stored.size()<=options.limits.record-overhead,Code::resource_limit,"stored record limit");
+        r.stored=stored.size()+overhead;return stored;
     };
     if(catalog) {
         // Snapshot the encoded resource bytes before calculating metadata locations.
@@ -657,14 +664,15 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
         cancelled(options.cancel);auto& r=records[i];
         auto stored=catalog?file_bytes(out.temporary/("resource-"+std::to_string(i)),options.limits.record):encode_input(i);
         out.pad(r.alignment);
-        if(catalog)require(r.offset==out.position()&&r.stored==stored.size(),Code::integrity,"presentation layout changed");
-        r.offset=out.position();r.stored=stored.size();
+        if(catalog)require(r.offset==out.position()&&r.stored==stored.size()+encryption_overhead(r.encryption),Code::integrity,"presentation layout changed");
+        r.offset=out.position();r.stored=stored.size()+encryption_overhead(r.encryption);
         if(r.encryption) {
             flags|=2;KeyGuard key;
             require(options.keys&&options.keys(r.key_id,key.value),Code::needs_license,"encryption key unavailable");
-            require(RAND_bytes(r.nonce.data(),static_cast<int>(r.nonce.size()))==1,Code::integrity,"nonce generation failed");
+            prepare_encryption(r);
             stored=crypt(true,stored,encode_record(r),key.value,r);
         }
+        require(stored.size()==r.stored,Code::integrity,"unexpected encrypted record length");
         out.write(stored);
     }
     const auto size=out.position(); auto header=make_header(flags,size,metadata.size(),toc_offset,toc_length,records.size(),payload_offset,size-payload_offset,0);
