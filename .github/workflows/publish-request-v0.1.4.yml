@@ -1,0 +1,101 @@
+# Explicit owner-authorized publication request for the verified v0.1.4 artifacts.
+# The push trigger is restricted to this single version's request file.
+name: publish-request-v0.1.4
+on:
+  push:
+    branches: [main]
+    paths: [releases/publish-requests/v0.1.4.json]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: publish-request-v0.1.4
+  cancel-in-progress: false
+jobs:
+  github-release:
+    if: github.repository == 'YoungLionOrganization/YLPlugin'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: '3.12'}
+      - name: Check explicit release request
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          assert json.loads(Path("releases/publish-requests/v0.1.4.json").read_text()) == {"tag":"v0.1.4","artifact_commit":"c5268742aa6a9d42cbe476a48fc9f3bc2d817f3a","core_run_id":47226851717,"language_run_id":47226851872,"registries":["npm","pypi","maven"]}
+          PY
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: ylplugin-release-assets
+          run-id: '47226851717'
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify both CI runs and publish immutable GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: '47226851717'
+          RELEASE_LANGUAGE_RUN_ID: '47226851872'
+          RELEASE_TAG: v0.1.4
+        run: python tools/publish_release.py
+  registry:
+    needs: github-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        registry: [npm, pypi, maven]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with: {node-version: '24', registry-url: 'https://registry.npmjs.org'}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: registry-distributions
+          run-id: '47226851872'
+          github-token: ${{ github.token }}
+          path: registry-input
+      - name: Verify release, CI provenance, package names and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_RUN_ID: '47226851872'
+          REGISTRY: ${{ matrix.registry }}
+        run: python tools/registry.py "prepare-$REGISTRY"
+      - name: Publish npm
+        if: matrix.registry == 'npm'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          test -n "$NODE_AUTH_TOKEN" || { echo '::error::NPM_TOKEN organization secret is unavailable'; exit 1; }
+          npm publish "$REGISTRY_DIRECTORY/"*.tgz --access public --ignore-scripts
+      - name: Publish PyPI
+        if: matrix.registry == 'pypi'
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
+          test -n "$TWINE_PASSWORD" || { echo '::error::PYPI_API_TOKEN organization secret is unavailable'; exit 1; }
+          python -m pip install twine
+          python -m twine check "$REGISTRY_DIRECTORY/"*.whl
+          python -m twine upload --non-interactive "$REGISTRY_DIRECTORY/"*.whl
+      - name: Sign and publish Maven Central
+        if: matrix.registry == 'maven'
+        env:
+          MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          MAVEN_GPG_PRIVATE_KEY: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: |
+          test -n "$MAVEN_CENTRAL_USERNAME" && test -n "$MAVEN_CENTRAL_PASSWORD" && test -n "$MAVEN_GPG_PRIVATE_KEY" && test -n "$MAVEN_GPG_PASSPHRASE" || { echo '::error::Maven organization secrets are unavailable'; exit 1; }
+          python tools/registry.py central

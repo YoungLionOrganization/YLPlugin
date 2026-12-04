@@ -1,0 +1,11 @@
+{
+  "tag": "v0.1.4",
+  "artifact_commit": "c5268742aa6a9d42cbe476a48fc9f3bc2d817f3a",
+  "core_run_id": 47226851717,
+  "language_run_id": 47226851872,
+  "registries": [
+    "npm",
+    "pypi",
+    "maven"
+  ]
+}
