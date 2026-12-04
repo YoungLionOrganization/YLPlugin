@@ -108,7 +108,7 @@ YLP_API ylp_status ylp_check(const ylp_package*, const char *host_json, ylp_key_
 YLP_API ylp_status ylp_extract(const ylp_package*, const char *destination, const char *selection_json,
                              ylp_key_fn, void*, ylp_cancel_fn, void*, ylp_error*);
 /* Build JSON: {"resources":[{"path":...,"file":...,"media":...,"compression":0|1,
-   "key_id":...,"variant":...,"extraction":0|1|2,"alignment":8}]} */
+   "key_id":...,"encryption":"aes-256-gcm"|"chacha20-poly1305"|"none","variant":...,"extraction":0|1|2,"alignment":8}]} */
 YLP_API ylp_status ylp_create(const char *output, const char *manifest_toml, const char *build_json,
                             ylp_key_fn, void*, ylp_cancel_fn, void*, ylp_error*);
 YLP_API ylp_status ylp_sign(const char *input, const char *output, const char *key_id,

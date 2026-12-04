@@ -31,7 +31,7 @@ struct Args {
     explicit Args(int argc,char** argv) {
         const std::set<std::string> boolean={"--json","--help","--drop-signature","--no-presentation"};
         const std::set<std::string> valued={"--manifest","--root","--output","--plan","--compression","--host","--key-file",
-            "--key-id","--public-key","--private-key","--resource","--target","--os","--arch","--abi","--project-root","--presentation-plan","--asset"};
+            "--key-id","--public-key","--private-key","--resource","--target","--os","--arch","--abi","--project-root","--presentation-plan","--asset","--encryption"};
         for(int i=1;i<argc;++i) {
             std::string a=argv[i];
             if(boolean.contains(a)) { flags.insert(a); continue; }
@@ -80,11 +80,13 @@ TrustProvider trust_provider(const Args& args) {
 std::vector<Input> plan(const Args& a) {
     std::vector<Input> inputs;
     if(!a.option("--plan").empty()) {
+        if(a.options.contains("--encryption"))throw Error(Code::invalid_metadata,"use per-resource encryption selectors in --plan");
         auto path=std::filesystem::absolute(fs(a.option("--plan")));auto j=Json::parse(text(path));
         for(const auto& r:j.at("resources")) {
             Input in;in.path=r.at("path").get<std::string>();in.file=path.parent_path()/fs(r.at("file").get<std::string>());
             in.media=r.value("media",std::string("application/octet-stream"));in.variant=r.value("variant",std::string());
             in.key_id=r.value("key_id",std::string());in.alignment=r.value("alignment",uint32_t(8));
+            if(r.contains("encryption"))in.encryption=encryption_suite_from_json(r.at("encryption"));
             auto c=r.value("compression",0),e=r.value("extraction",0);
             if(c<0||c>1||e<0||e>2)throw Error(Code::invalid_metadata,"invalid codec/extraction value");
             in.compression=static_cast<uint8_t>(c);in.extraction=static_cast<uint8_t>(e);inputs.push_back(std::move(in));
@@ -100,7 +102,9 @@ std::vector<Input> plan(const Args& a) {
             in.path={reinterpret_cast<const char*>(relative.data()),relative.size()};
             in.compression=(codec=="zstd"&&file.path().extension()!=".rcc")?1:0;
             if(file.path().extension()==".rcc")in.media="application/x-qt-resource";
-            if(!a.option("--key-file").empty())in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
+            if(!a.option("--key-file").empty())in.key_id=a.required("--key-id");
+            if(a.options.contains("--encryption"))in.encryption=encryption_suite_from_json(a.option("--encryption"));
+            inputs.push_back(std::move(in));
         }
     }
     return inputs;
@@ -283,6 +287,7 @@ void help() {
       "ylplugin metadata FILE [--json] (header + YLSpec only; unverified discovery)\n"
       "ylplugin create --manifest plugin.ylspec (--root resources | --plan resources.json) --output package.ylplugin\n"
       "  [--project-root DIR [--presentation-plan roles.json] | --no-presentation]\n"
+      "  [--encryption aes-256-gcm|chacha20-poly1305 --key-id ID --key-file raw32bytes]\n"
       "ylplugin presentation FILE [--json]\n"
       "ylplugin asset FILE --asset ID --output NEW_FILE [--json]\n"
       "ylplugin presentation-check FILE [--json]\n"
@@ -318,6 +323,7 @@ int run(const Args& a) {
         }
         return 0;
     }
+    if(a.options.contains("--encryption")&&a.command!="create"&&a.command!="convert"&&a.command!="encrypt")throw Error(Code::invalid_metadata,"--encryption requires create, convert or encrypt");
     std::shared_ptr<Secret> secret;auto keys=key_provider(a,secret);
     if(a.command=="create"||a.command=="convert") {
         auto manifest=text(a.required("--manifest"));std::vector<Input> inputs;
@@ -334,7 +340,9 @@ int run(const Args& a) {
                 if(names.size()!=1)throw Error(Code::invalid_metadata,"convert requires one shared resource or explicit --resource");resource=*names.begin();
             }
             Input in;in.file=fs(file);in.path=resource;in.media="application/x-qt-resource";
-            if(keys)in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
+            if(keys)in.key_id=a.required("--key-id");
+            if(a.options.contains("--encryption"))in.encryption=encryption_suite_from_json(a.option("--encryption"));
+            inputs.push_back(std::move(in));
         }
         BuildOptions options;options.keys=keys;options.cancel=cancellation;
         Json presentation_report={{"selected",Json::array()},{"skipped",Json::array()}};
@@ -364,6 +372,7 @@ int run(const Args& a) {
         print({{"status","SIGNED"},{"output",a.required("--output")}});
     } else if(a.command=="encrypt") {
         if(!keys)throw Error(Code::needs_license,"encrypt requires --key-file and --key-id");
+        if(a.options.contains("--encryption")&&encryption_suite_from_json(a.option("--encryption"))==EncryptionSuite::none)throw Error(Code::invalid_metadata,"encrypt requires an authenticated encryption suite");
         if(p.signed_package()&&!a.flags.contains("--drop-signature"))throw Error(Code::permission,"encryption changes signed bytes; explicitly pass --drop-signature and sign the result again");
         for(const auto& r:p.resources())if(r.encryption)throw Error(Code::unsupported,"CLI encrypt accepts plaintext input only; use core providers to rekey");
         std::array<uint8_t,16> random{};if(RAND_bytes(random.data(),16)!=1)throw Error(Code::io,"RNG failed");
@@ -379,7 +388,12 @@ int run(const Args& a) {
             auto bytes=p.read(r.path,{},cancellation);auto file=root/std::to_string(i++);std::ofstream f(file,std::ios::binary);
             f.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));f.close();if(!f)throw Error(Code::io,"encryption staging write failed");
             Input in;in.path=r.path;in.file=file;in.media=r.media;in.variant=r.variant;in.compression=r.compression;
-            in.extraction=r.extraction;in.alignment=r.alignment;if(!public_paths.contains(r.path))in.key_id=a.required("--key-id");inputs.push_back(std::move(in));
+            in.extraction=r.extraction;in.alignment=r.alignment;
+            if(!public_paths.contains(r.path)) {
+                in.key_id=a.required("--key-id");
+                if(a.options.contains("--encryption"))in.encryption=encryption_suite_from_json(a.option("--encryption"));
+            }
+            inputs.push_back(std::move(in));
         }
         BuildOptions options;options.keys=keys;options.cancel=cancellation;create(fs(a.required("--output")),p.metadata_text(),std::move(inputs),options);
         print({{"status","ENCRYPTED"},{"output",a.required("--output")},{"signature_status","UNSIGNED"}});

@@ -67,7 +67,9 @@ Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const u
         for(const auto& j:args.at("resources")) {
             Input in;in.path=j.at("path").get<std::string>();in.file=path(j.at("file").get<std::string>());
             in.media=j.value("media",std::string("application/octet-stream"));in.variant=j.value("variant",std::string());
-            in.key_id=j.value("key_id",std::string());auto compression=j.value("compression",0),extraction=j.value("extraction",0);
+            in.key_id=j.value("key_id",std::string());
+            if(j.contains("encryption"))in.encryption=encryption_suite_from_json(j.at("encryption"));
+            auto compression=j.value("compression",0),extraction=j.value("extraction",0);
             check(compression>=0&&compression<=1&&extraction>=0&&extraction<=2,"invalid compression/extraction selector");
             in.compression=static_cast<uint8_t>(compression);in.extraction=static_cast<uint8_t>(extraction);
             if(j.contains("alignment"))check(j.at("alignment").is_number_integer()&&

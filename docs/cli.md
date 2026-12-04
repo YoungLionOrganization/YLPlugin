@@ -118,3 +118,20 @@ Listing does not load asset bodies. Asset export reads and hash-checks exactly
 the selected resource and publishes without replacing the destination. The
 explicit presentation-check command compares full TOC records to the catalog.
 None authenticates a publisher or executes plugin code.
+
+## 0.1.5 development: payload encryption selection
+
+The unreleased source supports AES-256-GCM (default with a key ID) and the new
+ChaCha20-Poly1305 suite. Both require a 32-byte raw master key. Example:
+
+```sh
+ylplugin encrypt plaintext.ylplugin --output encrypted.ylplugin \
+  --key-id license --key-file content.key --encryption chacha20-poly1305
+```
+
+Explicit resource plans select `"encryption":"chacha20-poly1305"` or
+`"aes-256-gcm"` with a matching key ID, or `"none"` without a key. This
+allows mixed algorithms per resource. Public presentation records stay
+plaintext; metadata-only discovery still needs no keys. See the
+[encryption design](design/encryption-agility.md). CI is pending for this
+unreleased implementation; layered hybrid profiles are not implemented yet.

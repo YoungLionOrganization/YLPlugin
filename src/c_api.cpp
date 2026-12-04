@@ -156,6 +156,7 @@ ylp_status ylp_create(const char* output,const char* manifest,const char* build,
             ylp::Input in;in.path=r.at("path").get<std::string>();in.file=utf8_path(r.at("file").get<std::string>());
             in.media=r.value("media",std::string("application/octet-stream"));in.variant=r.value("variant",std::string());
             in.key_id=r.value("key_id",std::string());
+            if(r.contains("encryption"))in.encryption=ylp::encryption_suite_from_json(r.at("encryption"));
             auto compression=r.value("compression",0),extraction=r.value("extraction",0);check(compression>=0&&compression<=1&&extraction>=0&&extraction<=2);
             in.compression=static_cast<uint8_t>(compression);in.extraction=static_cast<uint8_t>(extraction);
             if(r.contains("alignment"))check(r.at("alignment").is_number_integer()&&

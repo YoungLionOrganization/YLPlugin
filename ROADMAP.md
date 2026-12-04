@@ -233,14 +233,15 @@ The SDK version changes independently of the container and C ABI. Public
 metadata, header, TOC and presentation resources are non-negotiable.
 
 - [x] Research 10+ AEAD cipher suites and distinct key encapsulation methods.
-- [ ] Implement per-resource selectable encryption with stable suite IDs and
-  fail-closed reader behavior. Preserve legacy AES-256-GCM bytes exactly.
+- [x] Initial per-resource AES-256-GCM/ChaCha20-Poly1305 selectors, stable IDs,
+  legacy compatibility and fail-closed parsing implemented; CI pending.
+- [ ] Extend selectable suites and verify legacy byte-level compatibility.
 - [ ] Implement domain-separated key derivation for new suites and strict
   nonce, tag, key and per-suite size constraints.
 - [ ] Add a versioned encryption envelope for extended nonces/tags and hybrid
   profiles; preserve public metadata-only discovery without a license.
-- [ ] Support mixed resource algorithms and reviewed, bounded two-layer
-  profiles; do not permit arbitrary cryptographic stacking.
+- [x] Initial mixed AES/ChaCha resource support (source; CI pending).
+- [ ] Reviewed, bounded two-layer profiles; no arbitrary stacking.
 - [ ] Evaluate HPKE and ML-KEM based envelope encryption separately from AEAD.
 - [ ] Expose suite selection, capabilities and identical errors in CLI and
   all SDKs; maintain existing C ABI structures.

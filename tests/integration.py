@@ -79,6 +79,20 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     encrypted = work / "encrypted.ylplugin"
     run("encrypt", output, "--output", encrypted, "--key-id", "license", "--key-file", key_path, "--json")
     run("validate", encrypted, "--json", expected=6)
+    chacha = work / "chacha.ylplugin"
+    run("encrypt", output, "--output", chacha, "--key-id", "license", "--key-file", key_path, "--encryption", "chacha20-poly1305")
+    assert library.read_metadata(chacha) == library.read_metadata(encrypted)
+    with library.open(chacha) as package:
+        assert package.inspect()["resources"][0]["encryption"] == 2
+        assert package.read("game.rcc", keys=lambda _: key) == fixture.read_bytes()
+    mixed = work / "mixed.ylplugin"
+    library.create(mixed, manifest, [
+        {"path":"game.rcc","file":str(fixture),"media":"application/x-qt-resource","key_id":"license","encryption":"chacha20-poly1305"},
+        {"path":"extra.rcc","file":str(fixture),"media":"application/x-qt-resource","key_id":"license","encryption":"aes-256-gcm"}], keys=lambda _: key)
+    with library.open(mixed) as package:
+        assert {r["encryption"] for r in package.inspect()["resources"]} == {1,2}
+        package.validate(keys=lambda _: key)
+
     run("validate", encrypted, "--key-id", "license", "--key-file", key_path, "--json")
     with library.open(encrypted) as package:
         assert package.metadata and package.inspect()["profile_status"] == "VALID"
@@ -193,6 +207,14 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     run("presentation-check", bad_index, expected=3)
     presented_encrypted = work / "presented-encrypted"
     run("encrypt", presented, "--output", presented_encrypted, "--key-id", "license", "--key-file", key_path)
+    presented_chacha = work / "presented-chacha"
+    run("encrypt", presented, "--output", presented_chacha, "--key-id", "license", "--key-file", key_path, "--encryption", "chacha20-poly1305")
+    with library.presentation(presented_chacha) as preview:
+        assert preview.read("readme") == readme
+    with library.open(presented_chacha) as package:
+        assert any(r["encryption"] == 2 for r in package.inspect()["resources"])
+        package.check_presentation_toc()
+        package.validate(keys=lambda _: key)
     with library.presentation(presented_encrypted) as preview:
         assert preview.read("readme") == readme
     with library.open(presented_encrypted) as package:
