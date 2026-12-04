@@ -57,7 +57,7 @@ String lengths are u16; path is 1..1024 bytes; other strings are 0..255 bytes
 |---:|---:|---|
 | 0 | 4 | total record bytes |
 | 4 | 1 | compression: store=0, Zstd=1 |
-| 5 | 1 | encryption: none=0, AES-256-GCM=1 |
+| 5 | 1 | encryption: none=0, AES-256-GCM=1; development extension ChaCha20-Poly1305=2 |
 | 6 | 1 | extraction: auto=0, direct-required=1, extract-required=2 |
 | 7 | 1 | reserved |
 | 8 | 8 | absolute payload offset |
@@ -70,8 +70,8 @@ String lengths are u16; path is 1..1024 bytes; other strings are 0..255 bytes
 | 42 | 2 | encryption key ID length |
 | 44 | 4 | reserved |
 | 48 | 32 | SHA-256 of decoded plaintext |
-| 80 | 12 | GCM nonce, or zeros |
-| 92 | 16 | GCM tag, or zeros |
+| 80 | 12 | AEAD nonce, or zeros |
+| 92 | 16 | AEAD tag, or zeros |
 | 108 | 20 | reserved |
 
 Payload records MUST appear in TOC order at the next aligned offset. Gaps MUST
@@ -103,6 +103,18 @@ padding. A 32-byte key is supplied by a synchronous host callback keyed by key
 ID. Authentication MUST complete before decompression or releasing plaintext.
 SHA-256 MUST match before decoded bytes are returned. Metadata contains no keys.
 Repacking encrypted records generates fresh nonces. Encryption is not perfect DRM.
+
+### 0.1.5 development: encryption selector 2
+
+ID 2 uses IETF ChaCha20-Poly1305 (RFC 8439), 12-byte nonce and 16-byte tag,
+with exactly the same TOC AAD and ciphertext length as ID 1. The host callback
+still supplies a 32-byte master key. Derive the 32-byte ChaCha key using HKDF-SHA256
+(RFC 5869, extract-and-expand), salt = 32 zero bytes, info = ASCII
+`YLPlugin/payload/ChaCha20-Poly1305/v1` without the NUL terminator, IKM = master
+key. ID 1 retains its raw AES key for compatibility. Unknown suite IDs fail
+closed; 0.1.4 indexed readers reject ID 2, but metadata-only discovery remains
+unchanged. The public header, metadata, TOC and presentation bytes must never
+be encrypted. This development extension requires conformance before release.
 
 The optional 128-byte signature block is:
 

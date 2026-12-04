@@ -3,6 +3,8 @@
 ## 0.1.5 — unreleased
 
 * Begin encryption-agility design; retain public metadata and presentation assets.
+* Add the initial native ChaCha20-Poly1305 suite with HKDF domain separation,
+  per-resource selection and mixed AES/ChaCha regression coverage (CI pending).
 
 ## 0.1.4 — 2026-12-04
 

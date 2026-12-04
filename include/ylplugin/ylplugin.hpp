@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -34,6 +35,10 @@ using Cancel = std::function<bool()>;
 using KeyProvider = std::function<bool(const std::string&, std::array<uint8_t,32>&)>;
 // Return false for unknown, revoked or disallowed signing keys.
 using TrustProvider = std::function<bool(const std::string&, std::array<uint8_t,32>&)>;
+// Wire IDs are stable; unknown IDs must never be interpreted as plaintext.
+enum class EncryptionSuite : uint8_t { none=0, aes_256_gcm=1, chacha20_poly1305=2 };
+// Accept a canonical suite name or exact integer ID; reject invalid selectors.
+EncryptionSuite encryption_suite_from_json(const Json&);
 struct Resource {
     std::string path, media, variant, key_id;
     uint64_t offset = 0, stored = 0, size = 0;
@@ -48,6 +53,8 @@ struct Input {
     std::filesystem::path file;
     uint8_t compression = 0, extraction = 0;
     uint32_t alignment = 8;
+    // Unspecified retains the legacy behavior: a key ID selects AES-256-GCM.
+    std::optional<EncryptionSuite> encryption;
 };
 struct BuildOptions { Limits limits; KeyProvider keys; Cancel cancel; };
 struct Permission {

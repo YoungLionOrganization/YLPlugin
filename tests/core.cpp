@@ -234,7 +234,33 @@ void core(){
     {auto bad=load(tmp.path/"encrypted");bad[u64(bad,48)+92]^=1;auto q=memory(bad);rejected([&]{q.read("data.bin",provider);},"corrupt auth tag");}
     {auto bad=load(tmp.path/"encrypted");bad[u64(bad,48)+128]='c';auto q=memory(bad);rejected([&]{q.read("cata.bin",provider);},"AEAD binds resource path");}
     create(tmp.path/"encrypted2",manifest(),{in},encrypted);expect(load(tmp.path/"encrypted")!=load(tmp.path/"encrypted2"),"fresh random nonce");
-    in.key_id.clear();in.compression=0;
+    in.encryption=EncryptionSuite::chacha20_poly1305;
+    create(tmp.path/"chacha",manifest(),{in},encrypted);
+    Package chacha(tmp.path/"chacha");
+    expect(chacha.resource("data.bin").encryption==2,"explicit ChaCha suite");
+    expect(read_metadata(tmp.path/"chacha")==read_metadata(tmp.path/"encrypted"),"metadata remains plaintext independent of suite");
+    expect(chacha.read("data.bin",provider)==content,"ChaCha compressed roundtrip");
+    rejected([&]{chacha.read("data.bin",wrong);},"ChaCha wrong key");
+    rejected([&]{chacha.read("data.bin");},"ChaCha missing key");
+    {auto bad=load(tmp.path/"chacha");bad[u64(bad,48)+92]^=1;auto q=memory(bad);rejected([&]{q.read("data.bin",provider);},"ChaCha tag tamper");}
+    {auto bad=load(tmp.path/"chacha");bad[u64(bad,48)+80]^=1;auto q=memory(bad);rejected([&]{q.read("data.bin",provider);},"ChaCha nonce tamper");}
+    {auto bad=load(tmp.path/"chacha");bad[chacha.resource("data.bin").offset]^=1;auto q=memory(bad);rejected([&]{q.read("data.bin",provider);},"ChaCha ciphertext tamper");}
+    {auto bad=load(tmp.path/"chacha");bad[u64(bad,48)+5]=1;auto q=memory(bad);rejected([&]{q.read("data.bin",provider);},"cipher substitution rejected");}
+    {auto bad=load(tmp.path/"chacha");bad[u64(bad,48)+5]=255;rejected([&]{memory(bad);},"unknown encryption ID rejected");}
+    Input legacy=in;legacy.path="other.bin";legacy.encryption=EncryptionSuite::aes_256_gcm;
+    create(tmp.path/"mixed",manifest(),{legacy,in},encrypted);
+    Package mixed(tmp.path/"mixed");
+    expect(mixed.resource("data.bin").encryption==2&&mixed.resource("other.bin").encryption==1,"mixed algorithms");
+    mixed.validate(provider);
+    expect(mixed.read("data.bin",provider)==content&&mixed.read("other.bin",provider)==content,"mixed AES/ChaCha roundtrip");
+    Input empty=in;empty.compression=0;save(tmp.path/"empty-chacha-input",Bytes{});empty.file=tmp.path/"empty-chacha-input";
+    create(tmp.path/"empty-chacha",manifest(),{empty},encrypted);
+    expect(Package(tmp.path/"empty-chacha").read("data.bin",provider).empty(),"empty ChaCha resource");
+    Input invalid=in;invalid.key_id.clear();
+    rejected([&]{create(tmp.path/"no-key-id",manifest(),{invalid},encrypted);},"encrypted suite needs key ID");
+    invalid=in;invalid.encryption=EncryptionSuite::none;
+    rejected([&]{create(tmp.path/"key-on-plaintext",manifest(),{invalid},encrypted);},"plaintext suite rejects key ID");
+    in.encryption.reset();in.key_id.clear();in.compression=0;
     Signing signing;sign(path,tmp.path/"signed","test-key",signing.pem);Package signed_p(tmp.path/"signed");signed_p.verify(signing.trust());expect(signed_p.signed_package(),"signature roundtrip");
     sign(path,tmp.path/"signed2","test-key",signing.pem);expect(load(tmp.path/"signed")==load(tmp.path/"signed2"),"reproducible signature");
     sign(tmp.path/"encrypted",tmp.path/"encrypted-signed","test-key",signing.pem);Package(tmp.path/"encrypted-signed").verify(signing.trust());expect(true,"sign encrypted without license");

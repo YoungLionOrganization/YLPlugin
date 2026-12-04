@@ -1,6 +1,6 @@
 # Encryption agility — v0.1.5 development
 
-Status: research and implementation plan. Only AES-256-GCM is in the 0.1.4
+Status: research and initial core implementation. Only AES-256-GCM is in the 0.1.4
 release. Candidate suites below are not advertised as implemented until native
 known-answer, adversarial and platform tests pass. SDK version 0.1.5 is not
 a release or a claim of independent security audit.
@@ -27,7 +27,7 @@ libraries, not custom cipher implementations.
 | Candidate AEAD suite | Key bytes | Nonce bytes | Tag bytes | Provider / status |
 |---|---:|---:|---:|---|
 | AES-256-GCM | 32 | 12 | 16 | Existing OpenSSL EVP, legacy ID 1 |
-| ChaCha20-Poly1305 (IETF) | 32 | 12 | 16 | OpenSSL EVP, first new-suite candidate |
+| ChaCha20-Poly1305 (IETF) | 32 | 12 | 16 | OpenSSL EVP, initial implementation ID 2; CI pending |
 | AES-128-GCM | 16 | 12 | 16 | OpenSSL EVP; domain-separated key |
 | AES-192-GCM | 24 | 12 | 16 | OpenSSL EVP; domain-separated key |
 | AES-128-CCM | 16 | 12 | 16 | OpenSSL EVP; 24-bit length bound |

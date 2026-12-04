@@ -343,7 +343,7 @@ void Package::Impl::parse() {
                 n==align(128+pathlen+medialen+variantlen+keylen,8)&&n<=b.size(),Code::invalid_container,"invalid TOC string/record lengths");
         b=b.first(static_cast<size_t>(n)); Resource r;
         r.compression=b[4]; r.encryption=b[5]; r.extraction=b[6];
-        require(r.compression<=1&&r.encryption<=1&&r.extraction<=2,Code::unsupported,"unsupported record codec/encryption/extraction");
+        require(r.compression<=1&&r.encryption<=static_cast<uint8_t>(EncryptionSuite::chacha20_poly1305)&&r.extraction<=2,Code::unsupported,"unsupported record codec/encryption/extraction");
         zero(b.subspan(7,1)); zero(b.subspan(44,4)); zero(b.subspan(108,20));
         r.offset=get(b,8,8); r.stored=get(b,16,8); r.size=get(b,24,8); r.alignment=static_cast<uint32_t>(get(b,32,4));
         require(r.alignment>=8&&r.alignment<=4096&&std::has_single_bit(r.alignment),Code::invalid_container,"invalid record alignment");
@@ -567,7 +567,12 @@ void create_impl(const std::filesystem::path& output,const std::string& manifest
     std::vector<Resource> records; uint64_t toc_length=0;
     for(const auto& in:inputs) {
         Resource r; r.path=in.path; r.media=in.media; r.variant=in.variant; r.key_id=in.key_id;
-        r.compression=in.compression; r.encryption=in.key_id.empty()?0:1; r.extraction=in.extraction; r.alignment=in.alignment;
+        r.compression=in.compression;
+        const auto suite=in.encryption.value_or(in.key_id.empty()?EncryptionSuite::none:EncryptionSuite::aes_256_gcm);
+        r.encryption=static_cast<uint8_t>(suite);
+        require(r.encryption<=static_cast<uint8_t>(EncryptionSuite::chacha20_poly1305),Code::unsupported,"unsupported build encryption suite");
+        require((r.encryption==0)==in.key_id.empty(),Code::invalid_metadata,"encryption suite and key ID disagree");
+        r.extraction=in.extraction; r.alignment=in.alignment;
         require(r.compression<=1&&r.extraction<=2&&r.alignment>=8&&r.alignment<=4096&&std::has_single_bit(r.alignment),Code::invalid_metadata,"unsupported build record options");
         toc_length+=encode_record(r).size(); require(toc_length<=options.limits.toc,Code::resource_limit,"TOC limit"); records.push_back(std::move(r));
     }
