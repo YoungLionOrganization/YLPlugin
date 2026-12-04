@@ -1,14 +1,12 @@
 # Release status
 
-Latest recorded published GitHub/PyPI/Maven release: **0.1.3**. The last recorded
-npm version is **0.1.2**; the 0.1.3 upload failed with E404/write access.
-See [publication evidence](docs/publishing.md#version-013-publication).
+Latest published release: **[0.1.4](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.4)**.
+GitHub and PyPI publication succeeded; Maven Central: not yet verified. npm 0.1.4
+publication failed with E404/write access. See [publication evidence](docs/publishing.md#version-014-publication).
 
-Main develops **0.1.4 — Presentation Update**, still unreleased. The P1 catalog
-foundation was previously verified; new writer, discovery, CLI, language APIs
-and end-to-end tests require final same-commit CI verification.
-See [candidate notes](docs/releases/v0.1.4.md), [release plan](releases/v0.1.4.json)
-and [roadmap](ROADMAP.md). LGPL-3.0-only; container/profile 1.0 and C ABI 1 remain experimental.
+Main begins **0.1.5 — Encryption Agility**. Metadata, header, TOC and
+presentation resources remain public; selectable payload encryption and hybrid
+profiles are development goals. No 0.1.5 release or new cipher support is claimed.
 
 Before production use or stable compatibility promises:
 
@@ -29,10 +27,7 @@ WASM/Python execution, a general C runtime-vtable registration ABI, key hardware
 integration, power-loss recovery and YLPkg installation remain separate work.
 No placeholder CLI commands claim these features.
 
-## Next SDK release: 0.1.4
+## Next SDK release: 0.1.5
 
-VERSION and mirrored language metadata describe development 0.1.4. Published
-versions remain immutable. Use the [publication sequence](docs/publishing.md):
-a successful core CI run and successful language-libraries run for the same
-commit are both mandatory before GitHub publication. Registry uploads are
-separate authorized operations. No new CI or publication success is claimed.
+Use the [publication sequence](docs/publishing.md) after both same-commit core
+and language CI pass. Existing release tags and packages stay immutable.

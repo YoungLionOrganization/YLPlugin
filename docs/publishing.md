@@ -97,7 +97,17 @@ then rerun only that failed registry workflow. Do not re-upload the successful
 PyPI/Maven versions or replace GitHub assets/tags. The failure is not reported as
 completed npm publication.
 
-The main branch continues as 0.1.4 development. The version-controlled
-[release plan](../releases/v0.1.4.json) and [candidate notes](releases/v0.1.4.md)
-are included in the immutable source archive; neither constitutes publication. Select v0.1.3 and registry version
-0.1.3 for released core/CLI behavior; its source and published binaries stay immutable.
+
+## Version 0.1.4 publication
+
+Released commit: `c5268742aa6a9d42cbe476a48fc9f3bc2d817f3a`.
+[Core (7/7)](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851717) and [SDK (6/6)](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851872) passed. [Publication workflow](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47447452364).
+
+| Destination | Recorded result |
+|---|---|
+| [GitHub v0.1.4](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.4) | Published 2026-12-04 |
+| [PyPI 0.1.4](https://pypi.org/project/ylplugin/0.1.4/) | Upload workflow succeeded |
+| Maven Central | not yet verified |
+| npm | E404, not published |
+
+Correct NPM_TOKEN scope/package write permissions or configure an authorized trusted publisher before retrying only the npm job. Never retry successful immutable uploads. Development 0.1.5 is independent of the released artifact commit.

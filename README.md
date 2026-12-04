@@ -32,31 +32,15 @@ inspect, validate, build and select components before executing them. A
 `.ylplugin` has its own indexed binary format and embeds the existing YLSpec
 metadata frame. It is not a renamed ZIP and does not require YLPkg or LeoMiniGames.
 
-**Latest GitHub release: [YLPlugin v0.1.3](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.3), LGPLv3.**
-Published on GitHub Releases, PyPI and Maven Central; npm 0.1.3 publication was blocked in the last recorded attempt. Published native SDKs
-cover Linux x86_64/ARM64, macOS x86_64/ARM64 and Windows x86_64.
-No stable ABI or production security audit is claimed during 0.x.
+**Latest GitHub release: [YLPlugin v0.1.4](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.4), LGPLv3.**
 
-**Development branch: 0.1.4 (unreleased).** The source now includes deterministic
-presentation catalog generation, bounded discovery, selective asset reads,
-CLI and all current language SDK APIs. Final CI verification remains pending.
-See [presentation usage](docs/presentation-catalog.md),
-[candidate notes](docs/releases/v0.1.4.md) and
-[publishing record](docs/publishing.md#version-013-publication). Install examples
-remain on the released baseline.
+GitHub and PyPI 0.1.4 published; Maven Central: not yet verified. npm 0.1.4 upload failed with E404. See [publication record](docs/publishing.md#version-014-publication).
 
-**0.1.3 highlights.** This release adds bounded-memory plaintext validation,
-cancellation fixes, direct metadata-only reads, bundled CLI installation, strict
-Node Unicode paths and incremental build versioning.
-See the [changelog](CHANGELOG.md), [performance guide](docs/performance.md) and
-[troubleshooting](docs/troubleshooting.md). Installation commands below target
-0.1.3. See the [release notes](docs/releases/v0.1.3.md) for the complete scope.
+**Development: 0.1.5 — Encryption Agility.** Selectable and hybrid authenticated payload encryption is the next milestone. Metadata and presentation resources stay public. See [ROADMAP](ROADMAP.md).
 
-The earlier P1 catalog foundation passed: [all seven core CI jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535690)
-and [all six SDK/platform packaging jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535599).
-See [executed checks](docs/test-report.md) for results and platform limits.
+**0.1.4 highlights:** deterministic presentation catalog generation, bounded discovery, selective asset reads and language SDK APIs. [Core CI (7/7)](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851717) and [SDK CI (6/6)](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851872) passed for the released commit. See [release notes](docs/releases/v0.1.4.md).
 
-## Presentation assets (0.1.4 development)
+## Presentation assets (0.1.4)
 
 ```sh
 ylplugin create --manifest plugin.ylspec --root resources --project-root . --output plugin.ylplugin
@@ -65,13 +49,13 @@ ylplugin asset plugin.ylplugin --asset readme --output README-preview.md
 ylplugin presentation-check plugin.ylplugin
 ```
 
-Use matching 0.1.4 development binaries. Catalog and preview bytes are not
+Use matching 0.1.4 binaries. Catalog and preview bytes are not
 publisher-authenticated; signature verification, host preflight and runtime
 authorization remain separate. See [lazy front-page example](examples/presentation/README.md).
 
 ## Discover plugins by reading only their YLSpec metadata
 
-**New in 0.1.3:** read the fixed container header and embedded YLSpec
+**Metadata-only discovery:** read the fixed container header and embedded YLSpec
 frame directly, without opening a Package, scanning its TOC or reading payloads.
 Discovery reads `128 + metadata_frame_length` bytes even for multi-gigabyte plugins.
 
@@ -88,22 +72,11 @@ The same native operation is available in C/C++, JavaScript/TypeScript and
 Java/Kotlin. Metadata contains unverified claims; integrity, signatures and host
 preflight are separate checks. See [exact read scope and API examples](docs/metadata-only.md).
 
-**Installation in 0.1.3:** Python platform wheels bundle the core and native CLI;
+**Installation in 0.1.4:** Python platform wheels bundle the core and native CLI;
 pip registers `ylplugin` in the active environment. npm supplies the same CLI via
 its `bin` entry. Java/Kotlin resolve the core transitively and can invoke the
 bundled command through `xyz.younglion.ylplugin.Cli`. See
-[installation and PATH behavior](docs/installation-cli.md). These additions are
-new in 0.1.3.
-
-## Planned: plugin front-page assets
-
-The [roadmap](ROADMAP.md) adds conventional discovery of icons, README, license,
-contributing and security documents during packaging. Metadata will hold file
-**descriptors only**; a separate native discovery API will read just a selected
-file, without scanning the TOC or unrelated payload. The
-[architecture proposal](docs/design/presentation-assets.md) explains direct byte
-locators, deterministic writer planning, compatibility and trust. This feature
-is planned for the next 0.1.x milestone; it is not implemented in 0.1.3.
+[installation and PATH behavior](docs/installation-cli.md). These capabilities are available in 0.1.4.
 
 ## Choose an SDK
 
@@ -126,8 +99,9 @@ download during SDK import. See [compatibility](docs/compatibility.md).
 Python and Node.js packages are published separately from the source release:
 
 ```sh
-python -m pip install ylplugin==0.1.3
-npm install @younglionorganization/ylplugin@0.1.3
+python -m pip install ylplugin==0.1.4
+# npm 0.1.4 is not yet published; use a verified local tarball:
+# npm install /path/to/younglionorganization-ylplugin-0.1.4.tgz
 ```
 
 Python wheels include the native ctypes runtime. The npm package includes the
@@ -245,7 +219,7 @@ plugin activation are separate operations. See [security](docs/security.md).
 
 The release pipeline requires core and language SDK builds from the same commit.
 It validates provenance, package identities, licenses and every artifact checksum
-before publishing. The [release notes](docs/releases/v0.1.3.md),
+before publishing. The [release notes](docs/releases/v0.1.4.md),
 [publishing record](docs/publishing.md) and [test report](docs/test-report.md)
 record the scope, workflows and platform limits. Historical releases stay immutable.
 

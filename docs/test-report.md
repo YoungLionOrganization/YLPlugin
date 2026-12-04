@@ -1,13 +1,8 @@
 # Executed verification history
 
-## 0.1.4 presentation candidate — 2026-12-04
+## 0.1.4 release — 2026-12-04
 
-The development tree adds writer, discovery, CLI and SDK changes; native and
-language regression tests, installed wheel/npm/JAR checks and lazy host example
-are implemented. These are added tests, not recorded passing executions.
-Final CI acceptance and publication are pending. The earlier P1 results below
-are historical evidence only.
-
+The released commit `c5268742aa6a9d42cbe476a48fc9f3bc2d817f3a` passed all [seven core CI jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851717) and [six SDK/package jobs](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47226851872). The initial Linux x86_64 SDK attempt hit Maven Central HTTP 429; retry succeeded. [Publication workflow](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/47447452364) published GitHub and PyPI; Maven Central not yet verified; npm failed with E404.
 
 ## 0.1.3 publication and 0.1.4 catalog foundation
 
@@ -34,7 +29,7 @@ and six [SDK/package jobs](https://github.com/YoungLionOrganization/YLPlugin/act
 The new catalog test covers 34 shared vectors plus ownership, absence, custom
 limits and null-input checks (41 native checks). Native/schema expectations remain
 separate for references, path rules and TOML integer/float distinctions.
-The 0.1.4 artifacts are development builds; only 0.1.3 was released.
+At that historical P1 check the 0.1.4 artifacts were development builds; the complete release was subsequently published as recorded above.
 
 ## 0.1.3 metadata discovery and bundled CLI — 2026-11-06 (Asia/Baku)
 

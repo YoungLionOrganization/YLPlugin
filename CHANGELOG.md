@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.4 — unreleased
+## 0.1.5 — unreleased
+
+* Begin encryption-agility design; retain public metadata and presentation assets.
+
+## 0.1.4 — 2026-12-04
 
 * Added experimental native C++ presentation-catalog declaration validation,
   independent byte/count limits and an authoring JSON Schema with shared vectors.
@@ -16,7 +20,7 @@
 * Added a lazy host example, virtual 5 GiB range tests, mixed alignment,
   encryption/signing, and installed wheel/npm/staged JAR checks.
 * Added version-controlled release plan and same-commit core/SDK release gate.
-  Final CI and publication remain pending.
+  All thirteen CI jobs passed; GitHub and PyPI published. See [publication status](docs/publishing.md#version-014-publication).
 
 
 ## 0.1.3

@@ -1,7 +1,6 @@
 # Contributing to YLPlugin
 
-The default branch currently prepares **0.1.3**. The latest published packages
-are **0.1.2**. Build the native runtime and language facade from the same version.
+The default branch begins **0.1.5**. The published GitHub/PyPI baseline is **0.1.4**; see [registry status](docs/publishing.md#version-014-publication). Build the native runtime and language facade from the same version.
 Changes are licensed under LGPL-3.0-only; retain SPDX notices and third-party terms.
 
 ## Reproduce and verify

@@ -1,9 +1,6 @@
 # YLPlugin roadmap
 
-Status: living plan for the **0.1.3 release baseline**, **0.1.4 development** and the presentation
-asset milestone. Later version numbers below are proposed milestones, not release
-dates or claims that an API already exists. Container, profile and SDK versions
-are independent.
+Status: living plan for the **0.1.4 release baseline** and **0.1.5 development**. Later versions are proposed milestones, not release dates. Container, profile and SDK versions are independent.
 
 The next major product goal is a **plugin front page without a whole-package
 read**: discover the icon, README, license, contributing guide, security policy
@@ -20,17 +17,11 @@ review covered repository sources, documentation, releases, commit history and
 recorded CI results. No fresh local build, independent registry verification or
 security audit was performed.
 
-- Published GitHub release: [0.1.3](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.3)
-  (2026-11-10); development version: 0.1.4 (unreleased).
+- Published GitHub release: [0.1.4](https://github.com/YoungLionOrganization/YLPlugin/releases/tag/v0.1.4), 2026-12-04; development milestone: 0.1.5.
 - Reviewed main HEAD: `df7ca6bee8529542578fe4f8216ada041f849ac3`
   (2026-11-11); LGPL-3.0-only. No open issues or pull requests were observed.
-- The last code-changing 0.1.4 commit, `bb21a5fc`, passed thirteen core and
-  language-library CI jobs. This does not imply every runtime is tested on every
-  platform.
-- Registry publication records: GitHub, PyPI and Maven Central at 0.1.3;
-  npm at 0.1.2, with 0.1.3 upload blocked by E404. See
-  [publishing](docs/publishing.md#version-013-publication) and the
-  [failed workflow](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42917539619).
+- Released commit `c5268742aa6a9d42cbe476a48fc9f3bc2d817f3a` passed all thirteen core and SDK CI jobs.
+- Registry publication: GitHub and PyPI 0.1.4 published; Maven Central not yet verified; npm 0.1.4 blocked by E404. See [publishing](docs/publishing.md#version-014-publication).
 
 ### Implemented baseline and remaining coverage
 
@@ -119,15 +110,12 @@ Remaining release work:
 
 The 0.1.4 source implements catalog declarations, generated locators, selective
 reads and language APIs. These are not part of the released 0.1.3 runtime;
-final CI verification and publication are pending. Keep `read_metadata` strictly metadata-only;
+final same-commit CI passed and GitHub/PyPI publication succeeded. Keep `read_metadata` strictly metadata-only;
 it must never start fetching an icon or document implicitly.
 
-## 0.1.4 — presentation assets v1 (implementation candidate)
+## 0.1.4 — presentation assets v1 (released)
 
-Source update (2026-12-04): P2–P4 and P5 example/tests are implemented.
-Checked boxes identify code/test implementation, **not passing test evidence**.
-Final acceptance and publication remain open until same-commit core and SDK
-CI succeed. The npm permission blocker is external to this code change.
+Release update (2026-12-04): P2–P5 passed same-commit core and SDK CI. GitHub and PyPI published; see the registry record for remaining targets.
 
 This milestone is the priority after the current baseline. Use an optional,
 versioned YLSpec extension and the existing container 1.0 resource layout.
@@ -204,7 +192,8 @@ returns the same error categories and performs no import-time binary download.
 - [x] Cover absent/empty files, hash tampering, invalid locators, mixed alignments,
   duplicate declarations, old-writer repacks and encrypted/signed package behavior.
 - [x] Document that checksum-verified preview bytes do not authenticate a publisher.
-- [ ] Run the platform matrix and publish the feature only after P1–P5 pass.
+- [x] Run the platform matrix and publish GitHub/PyPI after P1–P5 pass.
+- [ ] Resolve remaining registry publication.
 
 ## 0.2.x — richer presentation, after the basic contract stabilizes
 
@@ -230,7 +219,7 @@ named security milestone to fix a security defect.
 ### 0.1.4 — Presentation Update and maintenance release
 
 - [x] Implement P2–P4 and P5 example/tests; preserve P1 contract/vectors.
-- [ ] Verify acceptance criteria on the final candidate commit.
+- [x] Verify acceptance criteria on the released commit (13/13 CI jobs).
 - [x] Add version-controlled release plan and same-commit core/SDK gate while
   preserving verified artifact provenance.
 - [ ] Resolve npm publication permission blocker; verify registry state.
@@ -373,7 +362,7 @@ compatibility and actual runtime authorization.
 | --- | --- | --- |
 | GitHub Releases | CLI, native SDK, source, manifest, checksums | Existing source release; extend native assets |
 | PyPI | Python SDK and bundled CLI | Existing |
-| npm | JS/TS SDK and CLI | Existing; 0.1.3 blocked |
+| npm | JS/TS SDK and CLI | Existing; 0.1.4 upload blocked |
 | Maven Central | Java/Kotlin and natives | Existing |
 | crates.io | Rust SDK | Planned, after binding |
 | NuGet | .NET SDK | Planned, after binding |
@@ -514,14 +503,14 @@ and selective remote access rather than a rewrite.
 
 Recommended execution order (cross-references to the checklists above):
 
-1. Resolve npm 0.1.3 publication blocker if still present.
+1. Resolve npm 0.1.4 publication blocker.
 2. Fix RELEASES.md and version/documentation consistency.
 3. Complete P2 deterministic writer and detection.
 4. Complete P3 selective reads.
 5. Complete P4 cross-language presentation APIs.
 6. Complete P5 front-page example, conformance and security tests.
 7. Integrate applicable YoungLion build/release conventions.
-8. Publish verified 0.1.4 artifacts.
+8. Finish remaining 0.1.4 registry publication; GitHub/PyPI published.
 9. Build a real LeoMiniGames integration prototype.
 10. Specify and benchmark the chunk-based container feature.
 
