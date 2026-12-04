@@ -1,8 +1,7 @@
 # Presentation assets: architecture and implementation decisions
 
-This document preserves the original design rationale. The 0.1.4 source now
-implements the writer, discovery handle, CLI and SDKs; final CI acceptance
-is pending. The [catalog contract](../presentation-catalog.md) is authoritative
+This document preserves the original design rationale. The 0.1.4 now
+implements the writer, discovery handle, CLI and SDKs; the final release commit passed all thirteen core/SDK CI jobs. The [catalog contract](../presentation-catalog.md) is authoritative
 for actual public API and CLI names. Automatic detection requires explicit
 --project-root; --presentation-plan provides mappings and --no-presentation
 disables automatic detection only. Node/JVM have local persistent handles;
@@ -128,7 +127,7 @@ The CLI should enable conventional discovery by default for new builds, with
 explicit overrides and an off switch. The native builder accepts an explicit
 policy/root and never guesses which parent directory to scan for a library call.
 
-Proposed flags below are **not available in 0.1.3**:
+The following examples use the 0.1.4 implementation:
 
 ```sh
 ylplugin create --manifest plugin.ylspec --root resources \

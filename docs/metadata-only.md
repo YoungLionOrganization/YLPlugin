@@ -135,14 +135,6 @@ TOC. Python repeats the virtual-range check; Node, Java and the CLI compare
 standalone results to indexed metadata. This tests the distinction between
 metadata discovery and full container validation explicitly.
 
-## Planned: discover document and icon descriptors
+## Presentation discovery
 
-The [roadmap](../ROADMAP.md) and [presentation architecture](design/presentation-assets.md)
-propose a separate asset catalog/read API. Metadata will describe icon, README,
-license and similar files, while their bytes stay in ordinary payload resources.
-Metadata-only operations will keep their current read boundary. Fetching a file
-will be an explicit operation for that one declared range. This is future work,
-not an existing asset reader in 0.1.3.
-
-The 0.1.4 source now implements a separate [presentation discovery API](presentation-catalog.md).
-It does not alter the metadata-only read scope. Final CI/publication is pending.
+The released 0.1.4 [presentation discovery API](presentation-catalog.md) describes icon and document assets separately and reads only explicitly selected ranges. It preserves the metadata-only read boundary. No publisher trust is implied.

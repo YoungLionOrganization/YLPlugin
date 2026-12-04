@@ -1,10 +1,8 @@
 # JavaScript and TypeScript SDK
 
-**npm publication status:** 0.1.3 is awaiting token write permissions. npm's public
-latest is 0.1.2; new metadata/CLI APIs require the matching 0.1.3 source build until
-the upload succeeds. See the [publication record](publishing.md#version-013-publication).
+**npm publication status:** 0.1.4 upload failed with E404. Use a verified SDK tarball or matching source build pending restoration of package write access.
 
-## Direct metadata and native CLI (0.1.3)
+## Direct metadata and native CLI (0.1.4)
 
 `readMetadata(path, limits?)` is exported in ESM, CommonJS and both TypeScript
 declaration formats. It returns canonical TOML after reading only the header and
@@ -16,7 +14,7 @@ or install globally to use npm's global bin directory. The native core and CLI
 are bundled for supported targets. See [installation](installation-cli.md).
 
 
-Package: `@younglionorganization/ylplugin`, version 0.1.3, under LGPL-3.0-only.
+Package: `@younglionorganization/ylplugin`, version 0.1.4, under LGPL-3.0-only.
 Install it from [npm](https://www.npmjs.com/package/@younglionorganization/ylplugin).
 The publishing pipeline consumes verified CI artifacts without rebuilding them.
 
@@ -77,7 +75,7 @@ itself is not transferable.
 `permissionBytes(target, {optional: true})` returns a copied Buffer for a byte
 permission declaration and rejects other representations. No bit meanings are assigned.
 
-## Presentation discovery (0.1.4 source)
+## Presentation discovery (0.1.4)
 
 ```js
 import {Presentation, presentation, readPresentationAsset} from '@younglionorganization/ylplugin';

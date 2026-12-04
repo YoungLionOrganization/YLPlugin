@@ -1,6 +1,6 @@
 # Python SDK
 
-## Direct metadata discovery and installed CLI (0.1.3)
+## Direct metadata discovery and installed CLI (0.1.4)
 
 `Library.read_metadata(path, limits=Limits())` reads only the fixed header and
 YLSpec frame. `Library.read_metadata_reader(size, reader, limits=Limits())`
@@ -14,7 +14,7 @@ the environment scripts directory; `python -m ylplugin` works as well. See
 points are new in 0.1.3 and absent from 0.1.2.
 
 
-`ylplugin` requires Python 3.11+. Version 0.1.3 platform wheels
+`ylplugin` requires Python 3.11+. Version 0.1.4 platform wheels
 contain the native CLI and a ctypes runtime built from the same core. Source/facade-only installs
 require an installed SDK or explicit path. Published v0.1.0's facade-only wheel
 is preserved.
@@ -55,7 +55,7 @@ preflight and plugin activation are separate trust decisions.
 `permission_bytes(target, optional=True)` copies the native byte representation
 to Python bytes and rejects string/mask declarations; no decimal-string encoding is involved.
 
-## Presentation discovery (0.1.4 source)
+## Presentation discovery (0.1.4)
 
 ```python
 from ylplugin import Library, PresentationLimits

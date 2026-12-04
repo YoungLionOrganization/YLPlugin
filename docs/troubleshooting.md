@@ -3,14 +3,14 @@
 ## Native and package versions differ
 
 The C runtime, Node addon and JNI library must match the facade's SDK version.
-This guide targets 0.1.3. Use matching package/native versions for the release
+This guide targets 0.1.4. Use matching package/native versions for the release
 or development checkout you select.
 Rebuild native code after changing branches or versions, then select that build
 using `YLPLUGIN_LIBRARY`, `YLPLUGIN_NODE_PATH` or `ylplugin.native.path`.
 From 0.1.3, changing `VERSION` automatically invalidates CMake configuration.
 For an older build directory run `cmake -S . -B build` before rebuilding.
 
-Do not mix a newly built 0.1.3 facade with a 0.1.2 runtime, even when the file
+Do not mix a newly built 0.1.4 facade with an older runtime, even when the file
 format and C ABI version are unchanged. See [compatibility](compatibility.md).
 
 ## No native binary for the current platform

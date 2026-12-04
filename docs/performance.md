@@ -1,6 +1,6 @@
 # Validation performance and memory
 
-## Metadata-only discovery (0.1.3)
+## Metadata-only discovery (0.1.4)
 
 Standalone `read_metadata` / `readMetadata` and `ylplugin metadata` read
 `128 + metadata_frame_length` bytes, independent of payload size. Memory scales

@@ -1,6 +1,6 @@
 # Kotlin SDK
 
-## Metadata discovery and CLI (0.1.3)
+## Metadata discovery and CLI (0.1.4)
 
 `xyz.younglion.ylplugin.kotlin.readMetadata(path: Path)` returns canonical TOML
 through Java/JNI. `YLPlugin.readMetadata(path, limits)` accepts explicit limits.
@@ -9,7 +9,7 @@ Use `xyz.younglion.ylplugin.Cli.run(...)` for the bundled native CLI; Gradle res
 the core transitively without changing the system PATH. See [installation](installation-cli.md).
 
 
-Coordinates: `xyz.younglion:ylplugin-kotlin`, version 0.1.3, available through Maven Central. The
+Coordinates: `xyz.younglion:ylplugin-kotlin`, version 0.1.4 (see publication status for Central availability). The
 JVM target is 11 and the wrapper depends on Java/JNI. Kotlin adds `use` helpers,
 not another native interface or container parser.
 
@@ -35,7 +35,7 @@ Signing/publication is a separate manual workflow, not a configuration side
 effect. No credentials are needed to compile/test. See [Java lifecycle and
 platform rules](java-api.md). The library does not execute Kotlin plugins.
 
-## Presentation discovery (0.1.4 source)
+## Presentation discovery (0.1.4)
 
 ```kotlin
 import xyz.younglion.ylplugin.kotlin.openPresentation

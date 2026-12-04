@@ -1,4 +1,4 @@
-# Lazy plugin front page (0.1.4 development)
+# Lazy plugin front page (0.1.4)
 
 This host example uses the native Python discovery API, not a second parser.
 The initial view lists descriptor roles and sizes without reading their bodies.
@@ -23,6 +23,6 @@ For a package with a declared icon, request it separately:
 python examples/presentation/frontpage.py preview.ylplugin --view icon --icon-output icon-preview.png
 ```
 
-Use matching 0.1.4 development CLI and Python/native library versions. A source
+Use matching 0.1.4 CLI and Python/native library versions. A source
 build can pass `--library /path/to/libylplugin.so` and use the source Python
-binding on PYTHONPATH. The published 0.1.3 SDK does not expose this example's API.
+binding on PYTHONPATH. The published 0.1.4 SDK exposes this example's API.

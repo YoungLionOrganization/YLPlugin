@@ -1,8 +1,6 @@
-# Presentation catalog contract — 0.1.4 development
+# Presentation catalog contract — 0.1.4
 
-Status: experimental source implementation, unreleased. Catalog parsing,
-deterministic generation, selective reads, CLI and SDK access are implemented;
-final CI acceptance is pending. Latest recorded GitHub/PyPI/JVM release: 0.1.3.
+Status: experimental released implementation, 0.1.4. The writer, selective discovery, CLI and SDKs passed all thirteen CI jobs. See [publication status](publishing.md#version-014-publication) for registry availability.
 
 ## Storage and versioning
 
