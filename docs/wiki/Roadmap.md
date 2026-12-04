@@ -1,15 +1,14 @@
 # Roadmap and presentation assets
 
 The [repository roadmap](../../ROADMAP.md) is the delivery source of truth.
-0.1.3 is the release baseline. Development 0.1.4 implements P1–P4 writer,
-catalog, selective reads, CLI and language SDKs, plus P5 examples/tests.
-Final same-commit core and language CI and publication remain release gates.
+0.1.4 is the release baseline. Its presentation writer, catalog, selective
+reads and language SDKs passed all thirteen CI jobs. GitHub and PyPI published;
+see [registry status](../publishing.md#version-014-publication).
 
-See the [catalog usage](../presentation-catalog.md), [design rationale](../design/presentation-assets.md),
-[lazy front-page example](../../examples/presentation/README.md) and
-[candidate notes](../releases/v0.1.4.md). Future milestones cover chunking,
-modular runtimes, authenticated discovery, sandboxing, remote distribution,
-delta updates, wider SDKs and stabilization.
+Development 0.1.5 focuses on selectable authenticated payload encryption and
+hybrid profiles, while metadata and presentation assets remain public.
 
-Asset bodies remain separate from metadata; hosts request them explicitly.
-Hash-verified bytes are not publisher authentication.
+See the [catalog usage](../presentation-catalog.md), [release notes](../releases/v0.1.4.md)
+and [encryption design](../design/encryption-agility.md). Future milestones
+cover chunking, modular runtimes, authenticated discovery, sandboxing,
+remote distribution, delta updates, wider SDKs and stabilization.

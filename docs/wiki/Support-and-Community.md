@@ -1,7 +1,7 @@
 # Support and Community
 
 YLPlugin is maintained by Cavanshirpro under YoungLionOrganization. Original
-project material is LGPL-3.0-only. The release baseline is 0.1.3; main also
+project material is LGPL-3.0-only. The release baseline is 0.1.4; main also
 maintains the next milestone, documentation and Wiki sources.
 
 ## Support development
