@@ -3,7 +3,7 @@
 ## Start with the interface and version
 
 Record package/native versions, OS/architecture, language runtime and operation.
-This guide targets 0.1.3; check your selected release/development version. A matching
+This guide targets 0.1.4; check your selected release/development version. A matching
 C ABI number does not allow a facade/runtime SDK version mismatch. Rebuild native
 code after switching source versions and select the resulting library explicitly.
 

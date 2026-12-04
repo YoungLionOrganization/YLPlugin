@@ -1,19 +1,19 @@
 # Python SDK
 
-**0.1.3 additions:** [direct metadata-only reads](Metadata-Only-Reads.md)
+**Metadata and CLI in 0.1.4:** [direct metadata-only reads](Metadata-Only-Reads.md)
 request only the 128-byte header and YLSpec frame. TOC, payload and signature
 regions are not read. Discovery returns unverified metadata; validation and host
 preflight remain separate. Python/npm now bundle the native CLI alongside the
 core; Java/Kotlin supply a Java CLI entry point. See
 [core/CLI installation and PATH behavior](../installation-cli.md).
-These additions are available from 0.1.3.
+These capabilities are available in 0.1.4.
 
 The `ylplugin` package is a typed ctypes facade over the native C ABI. It does
 not contain a second container parser or a Python plugin execution engine.
-Version 0.1.3 requires Python 3.11+ and supplies platform wheels with core and CLI.
+Version 0.1.4 requires Python 3.11+ and supplies platform wheels with core and CLI.
 
 ```sh
-python -m pip install ylplugin==0.1.3
+python -m pip install ylplugin==0.1.4
 ```
 
 ## Open, validate and read

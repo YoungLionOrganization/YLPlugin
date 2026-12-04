@@ -1,21 +1,20 @@
 # JavaScript and TypeScript
 
-**npm publication status:** 0.1.3 is awaiting token write permissions. npm's public
-latest is 0.1.2; new metadata/CLI APIs require the matching 0.1.3 source build until
-the upload succeeds. See the [publication record](../publishing.md#version-013-publication).
+**npm publication status:** 0.1.4 upload failed with E404. Use a verified SDK tarball or matching source build until package write access is restored.
 
-**0.1.3 additions:** [direct metadata-only reads](Metadata-Only-Reads.md)
+**Metadata and CLI in 0.1.4:** [direct metadata-only reads](Metadata-Only-Reads.md)
 request only the 128-byte header and YLSpec frame. TOC, payload and signature
 regions are not read. Discovery returns unverified metadata; validation and host
 preflight remain separate. Python/npm now bundle the native CLI alongside the
 core; Java/Kotlin supply a Java CLI entry point. See
 [core/CLI installation and PATH behavior](../installation-cli.md).
-These additions are available from 0.1.3.
+These capabilities are available in 0.1.4.
 
 Install the published desktop Node-API package:
 
 ```sh
-npm install @younglionorganization/ylplugin@0.1.3
+# npm 0.1.4 publication is blocked; use a verified SDK tarball:
+npm install /path/to/younglionorganization-ylplugin-0.1.4.tgz
 ```
 
 Node 20+ is required. ESM, CommonJS and declarations share the same implementation.

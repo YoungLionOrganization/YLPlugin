@@ -1,12 +1,12 @@
 # YLPlugin Wiki
 
-**0.1.3 additions:** [direct metadata-only reads](Metadata-Only-Reads.md)
+**Metadata and CLI in 0.1.4:** [direct metadata-only reads](Metadata-Only-Reads.md)
 request only the 128-byte header and YLSpec frame. TOC, payload and signature
 regions are not read. Discovery returns unverified metadata; validation and host
 preflight remain separate. Python/npm now bundle the native CLI alongside the
 core; Java/Kotlin supply a Java CLI entry point. See
 [core/CLI installation and PATH behavior](../installation-cli.md).
-These additions are available from 0.1.3.
+These capabilities are available in 0.1.4.
 
 YLPlugin is a standalone plugin container and a native SDK for inspecting,
 building, validating and selecting components before a host activates them.
@@ -14,7 +14,7 @@ The container embeds YLSpec metadata and indexes its own resources. The core is
 C++20 with a public C ABI, Node-API JavaScript/TypeScript bindings, JNI Java/Kotlin
 bindings and a Python ctypes facade.
 
-**SDK baseline: 0.1.3.** Container/profile
+**SDK baseline: 0.1.4.** Container/profile
 1.0, C ABI version 1, runtime ABI and the host application's API are independently
 versioned. Original project material is LGPL-3.0-only.
 
@@ -70,14 +70,9 @@ adapters implement data, approved native libraries and optional Qt RCC mounting.
 WASM execution in the example is supplied explicitly by its Node host; there is
 no automatic Python execution adapter, Android AAR, installer or dependency solver.
 
-## 0.1.4 development: plugin front pages
+## 0.1.4: plugin front pages
 
-The [catalog contract](../presentation-catalog.md) documents the source writer,
-exact-range discovery, CLI and SDK APIs. Version 0.1.4 remains unreleased
-pending core and SDK CI. Earlier P1 verification does not cover newer changes.
-
-Use an explicit project root for detection, list descriptors and request
-individual assets. Preview hashes do not establish publisher trust.
+The [catalog contract](../presentation-catalog.md) documents the released writer, selective discovery and SDK APIs. All thirteen CI jobs passed for the release. Metadata and presentation assets remain public. Hash checks do not establish publisher trust.
 
 ## Evidence and document status
 
@@ -85,7 +80,7 @@ The 0.1.4 catalog foundation at `bb21a5fc6fe8df11d4467e4d0dfe815e9cc71bb8`
 passed all thirteen [core](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535690)
 and [SDK/package](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/42976535599) jobs.
 It includes 41 native declaration checks and 34 structural schema vectors.
-These are development artifacts, not a 0.1.4 release.
+Those earlier foundation builds are historical; the final 0.1.4 release passed thirteen jobs.
 
 
 Metadata discovery and bundled CLI implementation:
@@ -100,8 +95,7 @@ Earlier performance and Unicode work at
 `cca0c717309857d2223421e547b29bd4a077527e` passed all thirteen jobs across
 [core CI](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/41889748794)
 and [SDK CI](https://github.com/YoungLionOrganization/YLPlugin/actions/runs/41889749475).
-GitHub, PyPI and Maven 0.1.3 publication succeeded; npm is awaiting token permissions.
-See the [publication record](../publishing.md#version-013-publication).
+GitHub and PyPI 0.1.4 published. See the [current publication record](../publishing.md#version-014-publication) for Maven and npm status.
 
 The Wiki is an explanatory guide. [The specification](../specification.md) and
 [profile](../profile.md) define the normative byte/metadata contract. Versioned

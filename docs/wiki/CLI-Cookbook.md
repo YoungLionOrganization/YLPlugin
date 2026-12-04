@@ -1,12 +1,12 @@
 # CLI Cookbook
 
-**0.1.3 additions:** [direct metadata-only reads](Metadata-Only-Reads.md)
+**Metadata and CLI in 0.1.4:** [direct metadata-only reads](Metadata-Only-Reads.md)
 request only the 128-byte header and YLSpec frame. TOC, payload and signature
 regions are not read. Discovery returns unverified metadata; validation and host
 preflight remain separate. Python/npm now bundle the native CLI alongside the
 core; Java/Kotlin supply a Java CLI entry point. See
 [core/CLI installation and PATH behavior](../installation-cli.md).
-These additions are available from 0.1.3.
+These capabilities are available in 0.1.4.
 
 The CLI inspects and builds containers. None of its commands automatically
 starts plugin code, installs a runtime, grants host permissions or publishes to
@@ -87,7 +87,7 @@ limit overrides; a host with different capacity policies uses the SDK.
 See [the reference](../cli.md), [authoring](Authoring-Plugins.md) and
 [Signing and Encryption](Signing-and-Encryption.md).
 
-## Presentation (0.1.4 development only)
+## Presentation (0.1.4)
 
 See [presentation commands](../cli.md#presentation-commands-014-development)
 for project-root detection, catalog listing, asset export and TOC agreement.

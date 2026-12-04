@@ -1,12 +1,12 @@
 # Frequently Asked Questions
 
-**0.1.3 additions:** [direct metadata-only reads](Metadata-Only-Reads.md)
+**Metadata and CLI in 0.1.4:** [direct metadata-only reads](Metadata-Only-Reads.md)
 request only the 128-byte header and YLSpec frame. TOC, payload and signature
 regions are not read. Discovery returns unverified metadata; validation and host
 preflight remain separate. Python/npm now bundle the native CLI alongside the
 core; Java/Kotlin supply a Java CLI entry point. See
 [core/CLI installation and PATH behavior](../installation-cli.md).
-These additions are available from 0.1.3.
+These capabilities are available in 0.1.4.
 
 ## Is this an archive format or a plugin manager?
 
@@ -28,7 +28,7 @@ before the activation stage.
 
 ## Which release should I install?
 
-Use matching 0.1.3 packages and source; keep native/facade
+Use matching 0.1.4 packages and source; keep native/facade
 versions for source builds. File/profile 1.0 and C ABI version 1 are separate
 version namespaces and do not waive the SDK loader version check.
 
