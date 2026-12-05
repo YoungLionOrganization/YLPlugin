@@ -156,3 +156,13 @@ test('presentation assets through ESM and CommonJS', () => {
     assert.throws(() => presentation(output, {}, {text:1}), code(4));
   } finally { rmSync(work, {recursive:true,force:true}); }
 });
+
+
+test('encryption suite discovery exposes all stable IDs', () => {
+  const sdk = createRequire(import.meta.url)('@younglionorganization/ylplugin');
+  const suites = sdk.encryptionSuites();
+  assert.deepEqual(suites.map(s => s.id), Array.from({length:16}, (_, i) => i));
+  assert.equal(suites[1].name, 'aes-256-gcm');
+  assert.equal(suites[15].name, 'aes-256-gcm+chacha20-poly1305');
+  assert.equal(suites[1].available, true);
+});

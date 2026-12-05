@@ -43,6 +43,8 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     fixture = ROOT / "examples/artifacts/game.rcc"
     assert fixture.read_bytes().startswith(b"qres"), "real RCC artifact required"
     run("--version")
+    capabilities=json.loads(run("encryption-suites","--json").stdout)
+    assert capabilities == library.encryption_suites() and len(capabilities)==16
     run("--help")
     output = work / "converted.ylplugin"
     run("convert", fixture, "--manifest", ROOT / "examples/plugin.ylspec", "--output", output, "--json")
@@ -93,6 +95,16 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
         assert {r["encryption"] for r in package.inspect()["resources"]} == {1,2}
         package.validate(keys=lambda _: key)
 
+    for suite in capabilities:
+        if not suite["id"] or not suite["available"]:
+            continue
+        destination=work/("cipher-"+str(suite["id"]))
+        run("encrypt",output,"--output",destination,"--key-id","license","--key-file",key_path,"--encryption",suite["name"])
+        assert library.read_metadata(destination)==library.read_metadata(output)
+        with library.open(destination) as package:
+            assert package.inspect()["resources"][0]["encryption"]==suite["id"]
+            assert package.read("game.rcc",keys=lambda _:key)==fixture.read_bytes()
+            rejected(lambda:package.read("game.rcc",keys=lambda _:bytes(x^1 for x in key)),6)
     run("validate", encrypted, "--key-id", "license", "--key-file", key_path, "--json")
     with library.open(encrypted) as package:
         assert package.metadata and package.inspect()["profile_status"] == "VALID"

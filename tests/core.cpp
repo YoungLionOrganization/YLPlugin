@@ -50,6 +50,40 @@ struct Signing {
     }
     TrustProvider trust(){return [this](const std::string& id,std::array<uint8_t,32>& out){out=pub;return id=="test-key";};}
 };
+void encryption_package_regressions() {
+    Temp tmp;
+    const Bytes data(32768,0x43),readme{'#',' ','P','u','b','l','i','c','\n'};
+    save(tmp.path/"data",data);save(tmp.path/"readme",readme);
+    Input payload;payload.file=tmp.path/"data";payload.path="data.bin";payload.key_id="license";payload.alignment=4096;
+    Input preview;preview.file=tmp.path/"readme";preview.path="README.md";preview.media="text/markdown";
+    PresentationAsset asset;asset.id="readme";asset.role="readme";asset.resource=preview.path;asset.format="markdown";asset.encoding="utf-8";asset.media_type=preview.media;
+    PresentationCatalog catalog;catalog.version="1.0";catalog.primary["readme"]="readme";catalog.assets.push_back(asset);
+    BuildOptions options;options.keys=[](const auto& id,auto& key){key.fill(0x12);return id=="license";};
+    for(const auto& suite:encryption_suites()) {
+        auto id=suite.at("id").get<uint8_t>();if(!id)continue;
+        auto name=suite.at("name").get<std::string>();payload.encryption=static_cast<EncryptionSuite>(id);
+        auto path=tmp.path/("suite-"+std::to_string(id));
+        if(!suite.at("available").get<bool>()){
+            rejected([&]{create_presented(path,manifest(),{payload,preview},catalog,options);},name+" unavailable fails closed");
+            expect(!std::filesystem::exists(path),"unavailable suite leaves no output");continue;
+        }
+        for(uint8_t compression:{uint8_t(0),uint8_t(1)}) {
+            payload.compression=compression;auto file=tmp.path/("suite-"+std::to_string(id)+"-"+std::to_string(compression));
+            create_presented(file,manifest(),{payload,preview},catalog,options);
+            Package p(file);check_presentation_toc(p);
+            expect(p.resource("data.bin").encryption==id,name+" package selector");
+            expect(p.resource("README.md").encryption==0,name+" public preview");
+            expect(read_metadata(file)==p.metadata_text(),name+" public metadata");
+            expect(PresentationDiscovery(file).read("readme")==readme,name+" public preview without key");
+            expect(p.read("data.bin",options.keys)==data,name+" package roundtrip");
+            p.validate(options.keys);
+            rejected([&]{p.read("data.bin");},name+" no license");
+            auto bytes=load(file);bytes.at(static_cast<size_t>(p.resource("data.bin").offset))^=1;
+            auto tampered=memory(bytes);
+            rejected([&]{tampered.read("data.bin",options.keys);},name+" payload tamper");
+        }
+    }
+}
 void presentation_regressions() {
     Temp tmp;
     Bytes content(16384,0x25),readme{'#',' ','P','r','e','v','i','e','w','\n'};
@@ -185,7 +219,7 @@ void metadata_discovery(const Bytes& bytes,const std::filesystem::path& path,con
     expect(ylp_read_metadata_reader(bytes.size(),nullptr,nullptr,nullptr,&out,&error)!=YLP_OK&&!out.data&&!out.size,"C null reader empties output");
 }
 void core(){
-    validation_regressions();presentation_regressions();
+    validation_regressions();presentation_regressions();encryption_package_regressions();
     Temp tmp;auto source=tmp.path/"source";Bytes content(8192);for(size_t i=0;i<content.size();++i)content[i]=static_cast<uint8_t>(i%251);save(source,content);
     Input in;in.path="data.bin";in.file=source;
     auto path=tmp.path/"base.ylplugin";create(path,manifest(),{in});Package p(path);p.validate();expect(p.read("data.bin")==content,"store roundtrip");

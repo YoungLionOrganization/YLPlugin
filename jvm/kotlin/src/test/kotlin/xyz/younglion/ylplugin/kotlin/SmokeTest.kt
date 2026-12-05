@@ -33,6 +33,8 @@ fun main(args: Array<String>) {
     } finally {
         Files.walk(work).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) } }
     }
+    check(encryptionSuites().size == 16)
+    check(encryptionSuites()[14]["name"] == "ascon-aead128")
     check(YLPlugin.version() == YLPlugin.VERSION)
     println("Kotlin/JNI resource and use lifecycle checks passed")
 }

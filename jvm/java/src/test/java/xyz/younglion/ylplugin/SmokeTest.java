@@ -26,7 +26,9 @@ public final class SmokeTest {
         Map<String,Object> host = Map.of("id", "xyz.example.data-viewer", "api", "1.0", "os", "linux", "arch", "x86_64", "runtimes", Map.of("data", "1.0"), "memory", 67108864);
         try {
             if (System.getProperty("ylplugin.native.path", "").isEmpty()) check(Cli.run("validate", fixture) == 0);
-            check(YLPlugin.version().equals(YLPlugin.VERSION));
+            check(YLPlugin.encryptionSuites().size()==16);
+        check(YLPlugin.encryptionSuites().get(15).get("name").equals("aes-256-gcm+chacha20-poly1305"));
+        check(YLPlugin.version().equals(YLPlugin.VERSION));
             try (Plugin p = YLPlugin.open(fixture)) {
                 check(YLPlugin.readMetadata(fixture).equals(p.metadata()));
                 rejected(() -> YLPlugin.readMetadata(fixture, Map.of("metadata", 1)), 4);
