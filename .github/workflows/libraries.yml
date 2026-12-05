@@ -29,14 +29,23 @@ jobs:
         with: {gradle-version: '9.1.0'}
       - name: Linux dependencies
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev zlib1g-dev libzstd-dev nlohmann-json3-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y ninja-build libssl-dev zlib1g-dev libzstd-dev nlohmann-json3-dev patchelf autoconf automake libtool pkg-config perl
       - name: macOS dependencies
         if: runner.os == 'macOS'
-        run: brew install ninja openssl@3 zstd nlohmann-json
+        run: brew install ninja openssl@3 zstd nlohmann-json libsodium pkg-config
       - name: Windows dependencies
         if: runner.os == 'Windows'
         shell: pwsh
-        run: vcpkg install openssl:x64-windows-static zstd:x64-windows-static nlohmann-json:x64-windows-static
+        run: vcpkg install openssl:x64-windows-static zstd:x64-windows-static nlohmann-json:x64-windows-static libsodium:x64-windows-static
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: runner.os == 'Linux'
+        with: {repository: openssl/openssl, ref: 938b2b47eb2a7c2d12fd0f23aa14b560249883ca, path: _deps/openssl}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: runner.os == 'Linux'
+        with: {repository: jedisct1/libsodium, ref: 77e1ce5d6dee871c49ef211222ba18ef0c486bda, path: _deps/libsodium}
+      - name: Build pinned full crypto providers
+        if: runner.os == 'Linux'
+        run: bash tools/build_crypto_dependencies.sh
       - run: python tools/check_versions.py
       - run: python tools/check_licenses.py
       - run: python tests/test_registry.py

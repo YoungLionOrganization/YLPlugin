@@ -103,6 +103,9 @@ int main(){
             ++tested;std::cout<<name<<": verified\n";
         }
         check(tested>=2,"baseline providers");
+#ifdef YLPLUGIN_REQUIRE_ALL_CRYPTO
+        check(tested==15,"full-provider build must exercise all 15 encrypted suites");
+#endif
         std::cout<<tested<<" encryption suites tested\n";return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<"\n";return 1;}
 }

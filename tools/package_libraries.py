@@ -20,6 +20,7 @@ args.output.mkdir(parents=True,exist_ok=False)
 targets={}
 for metadata in args.native_root.rglob('native.json'):
     source=metadata.parent;info=json.loads(metadata.read_text());assert info['version']==version
+    assert len(info['encryption_suites'])==16 and all(s['available'] for s in info['encryption_suites'])
     assert info['platform'] not in targets;targets[info['platform']]=info
     node=root/'javascript/prebuilds'/info['node_target'];node.mkdir(parents=True,exist_ok=False)
     shutil.copy2(source/'ylplugin.node',node/'ylplugin.node')

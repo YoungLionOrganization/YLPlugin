@@ -25,6 +25,7 @@ for filename in (cli,'ylplugin.node',prefix+'ylplugin_jni'+suffix,prefix+'ylplug
 licenses=target/'licenses';licenses.mkdir()
 for name in ('LICENSE','COPYING','LICENSING.md','SOURCES.md'):
     shutil.copy2(root/name,licenses/name)
+shutil.copy2(root/'vendor/ascon/LICENSE',licenses/'Ascon-LICENSE')
 version=(root/'VERSION').read_text().strip()
 subprocess.run(['git','archive','--format=tar.gz',f'--prefix=YLPlugin-{version}/',
                 '--output='+str((licenses/f'YLPlugin-source-{version}.tar.gz').resolve()),'HEAD'],cwd=root,check=True)
@@ -34,18 +35,20 @@ subprocess.run(['git','archive','--format=tar.gz','--prefix=YLSpec/',
 for name,path in {'YLSpec-LICENSE':args.ylspec/'LICENSE','YLSpec-NOTICE':args.ylspec/'NOTICE','YLSpec-third-parties.md':args.ylspec/'THIRD_PARTY_NOTICES.md','tomlc17-LICENSE':args.ylspec/'vendor/tomlc17/LICENSE','YLPlugin-LICENSING.md':root/'LICENSING.md','YLPlugin-THIRD_PARTY_NOTICES.md':root/'THIRD_PARTY_NOTICES.md'}.items():shutil.copy2(path,licenses/name)
 if os_name=='windows':
     base=Path(os.environ['VCPKG_INSTALLATION_ROOT'])/'installed/x64-windows-static/share'
-    paths={'OpenSSL':base/'openssl/copyright','Zstandard':base/'zstd/copyright','nlohmann-json':base/'nlohmann-json/copyright'}
+    paths={'OpenSSL':base/'openssl/copyright','Zstandard':base/'zstd/copyright','nlohmann-json':base/'nlohmann-json/copyright','libsodium':base/'libsodium/copyright'}
 elif os_name=='linux':
     paths={}
     for name,package in [('OpenSSL','libssl-dev'),('Zstandard','libzstd-dev'),('nlohmann-json','nlohmann-json3-dev')]:
         candidate=args.system_prefix/'usr/share/doc'/package/'copyright'
         paths[name]=candidate if candidate.is_file() else Path('/usr/share/doc')/package/'copyright'
+    paths['OpenSSL']=root/'_deps/openssl/LICENSE.txt'
+    paths['libsodium']=root/'_deps/libsodium/LICENSE'
     zlib=args.system_prefix/'usr/share/doc/zlib1g-dev/copyright'
     if zlib.is_file():paths['Zlib']=zlib
 else:
     import subprocess
     paths={}
-    for name,formula in [('OpenSSL','openssl@3'),('Zstandard','zstd'),('nlohmann-json','nlohmann-json')]:
+    for name,formula in [('OpenSSL','openssl@3'),('Zstandard','zstd'),('nlohmann-json','nlohmann-json'),('libsodium','libsodium')]:
         base=Path(subprocess.check_output(['brew','--prefix',formula],text=True).strip());candidates=[p for p in base.rglob('*') if p.is_file() and p.name.upper() in ('LICENSE','LICENSE.TXT','LICENSE.MIT','COPYING','COPYRIGHT')]
         assert candidates,(formula,'license missing');paths[name]=candidates[0]
 for name,path in paths.items():assert path.is_file(),str(path);shutil.copy2(path,licenses/(name+'-LICENSE'))
@@ -61,6 +64,9 @@ if not any(p.name=='LICENSE' for p in java_notices):
         if fallback.is_file():java_notices.append(fallback)
 assert java_notices,'JDK JNI license notices missing'
 for notice in java_notices:shutil.copy2(notice,licenses/('OpenJDK-'+notice.name))
-info={'platform':os_name+'-'+arch,'node_target':node_os+'-'+node_arch,'version':(root/'VERSION').read_text().strip(),'cli':cli,'jni':prefix+'ylplugin_jni'+suffix,'runtime':prefix+'ylplugin_runtime'+suffix}
+capabilities=json.loads(subprocess.check_output([str((target/cli).resolve()),'encryption-suites','--json'],text=True,encoding='utf-8'))
+assert len(capabilities)==16 and all(s['available'] for s in capabilities),'incomplete SDK crypto provider set'
+(licenses/'crypto-providers.json').write_text(json.dumps(capabilities,indent=2)+'\n')
+info={'encryption_suites':capabilities,'platform':os_name+'-'+arch,'node_target':node_os+'-'+node_arch,'version':(root/'VERSION').read_text().strip(),'cli':cli,'jni':prefix+'ylplugin_jni'+suffix,'runtime':prefix+'ylplugin_runtime'+suffix}
 (target/'native.json').write_text(json.dumps(info,indent=2)+'\n')
 print(target)

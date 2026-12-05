@@ -36,6 +36,7 @@ snippet="from ylplugin import Library; import sys; sdk=Library(); assert 'xyz.ex
 env=dict(__import__('os').environ)
 for name in ('PYTHONPATH','YLPLUGIN_LIBRARY','YLPLUGIN_CLI'):env.pop(name,None)
 subprocess.run([str(python),'-c',snippet,str(fixture)],env=env,cwd=root/'build',check=True)
+assert all(s['available'] for s in json.loads(subprocess.check_output([str(cli),'encryption-suites','--json'],env=env,text=True,encoding='utf-8')))
 assert subprocess.check_output([str(cli),'--version'],env=env,text=True,encoding='utf-8').strip()==info['version']
 subprocess.run([str(cli),'validate',str(fixture)],env=env,cwd=root/'build',check=True)
 metadata=subprocess.check_output([str(cli),'metadata',str(fixture),'--json'],env=env,text=True,encoding='utf-8')

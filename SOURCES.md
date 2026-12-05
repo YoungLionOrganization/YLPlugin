@@ -41,3 +41,9 @@ Ascon-AEAD128 uses the upstream CC0 reference C implementation at commit
 `446347f21b209f3921c65ece70027c366cbe1693`, vendored under `vendor/ascon` with the upstream license.
 Optional libsodium 1.0.19+ supplies XChaCha20-Poly1305 and AEGIS; its source is
 https://github.com/jedisct1/libsodium and must be recorded by distributors.
+
+Full SDK builds require all 15 encrypted suites. Linux builds pin OpenSSL
+3.5.10 (938b2b47eb2a7c2d12fd0f23aa14b560249883ca) and libsodium 1.0.22
+(77e1ce5d6dee871c49ef211222ba18ef0c486bda). macOS and Windows use their
+installed package-manager providers, collecting the corresponding license files.
+All native artifacts must report every suite available before packaging.
