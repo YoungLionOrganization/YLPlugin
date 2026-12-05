@@ -151,9 +151,12 @@ close and check_toc plus independent versioned limits. See [catalog API](present
 
 ## 0.1.5 development: encryption suite selection
 
-C++ `Input.encryption` is optional: set `EncryptionSuite::chacha20_poly1305`
-with a nonempty key ID to opt into ID 2, or leave the selector unset for
-legacy key-ID behavior. C/Python/Node/JVM resource JSON accepts canonical
-suite names or exact IDs 0/1/2. Existing C structs and 32-byte master-key
-callbacks are unchanged. See [wire rules](specification.md) and
-[design](design/encryption-agility.md). This is not yet released.
+C++ `Input.encryption` is optional; leave it unset for legacy key-ID behavior.
+`EncryptionSuite` defines stable IDs 0–15. All resource JSON interfaces accept
+canonical names or exact numeric IDs. Discover provider availability with
+`ylp::encryption_suites()`, `ylp_encryption_suites()` (C JSON buffer),
+`Library.encryption_suites()` (Python), `encryptionSuites()` (JS/TS),
+`YLPlugin.encryptionSuites()` (Java) and `encryptionSuites()` (Kotlin).
+Existing C ABI structs and 32-byte master-key callbacks are unchanged.
+See [wire rules](specification.md) and [design](design/encryption-agility.md).
+This implementation is not released; CI and security review remain pending.

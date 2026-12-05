@@ -4,7 +4,13 @@
 
 * Begin encryption-agility design; retain public metadata and presentation assets.
 * Add the initial native ChaCha20-Poly1305 suite with HKDF domain separation,
-  per-resource selection and mixed AES/ChaCha regression coverage (CI pending).
+  per-resource selection and mixed AES/ChaCha regression coverage.
+* Implement all 14 researched AEAD suite paths plus a fixed layered AES-GCM/ChaCha
+  profile, stable IDs, long nonce/tag envelopes and strict size checks.
+* Integrate pinned upstream Ascon, optional libsodium and OpenSSL EVP providers;
+  expose capability discovery in all SDKs and CLI.
+* Add known-answer and adversarial tests, full provider SDK packaging gate,
+  public metadata/preview tests and updated byte specification. CI pending.
 
 ## 0.1.4 — 2026-12-04
 

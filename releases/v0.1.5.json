@@ -1,0 +1,18 @@
+{
+  "version": "0.1.5",
+  "tag": "v0.1.5",
+  "title": "YLPlugin v0.1.5 — Encryption Agility",
+  "notes": "docs/releases/v0.1.5.md",
+  "required_workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/libraries.yml"
+  ],
+  "registry_targets": [
+    "npm",
+    "pypi",
+    "maven"
+  ],
+  "container_version": "1.0",
+  "profile_version": "1.0",
+  "c_abi_version": 1
+}

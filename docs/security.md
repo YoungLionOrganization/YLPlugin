@@ -20,7 +20,7 @@ validation and preflight never load plugin code. The trust boundaries are:
 4. Authenticity: separate full-container signature verification against a
    caller-owned trust store. Unknown/revoked keys fail. Key rotation uses stable
    IDs with host-controlled validity/revocation; no network or TOFU fallback.
-5. Entitlement: synchronous key-provider callback for a 32-byte AES key, keyed by
+5. Entitlement: synchronous key-provider callback for a 32-byte master key, keyed by
    ID; missing keys are NEEDS_LICENSE. AEAD authenticates before decompression.
 6. Authorization: the host interprets and grants capabilities/permissions,
    publisher privileges, native execution and runtime access.
@@ -92,3 +92,14 @@ permission to publish a library is not permission to execute an untrusted plugin
 Static SDK modules export only their frontend/C ABI entrypoints; embedded core
 and crypto symbols remain private to avoid interposition with a host OpenSSL build.
 This controls linkage, not the trust or isolation of activated plugin code.
+
+## 0.1.5 development: encryption agility
+
+Public metadata/header/TOC/presentation resources never require decryption.
+The suite registry distinguishes provider availability, payload authenticity
+and publisher trust. Use cryptographically random master keys; rotate them
+before suite usage bounds are exceeded. Public plaintext hashes and sizes can
+reveal information about low-entropy content. The fixed hybrid uses separate
+HKDF-derived keys under one master; it is not a guarantee against master-key
+compromise, not a post-quantum KEM, and not independently audited. See
+[the design](design/encryption-agility.md) and [wire contract](specification.md).

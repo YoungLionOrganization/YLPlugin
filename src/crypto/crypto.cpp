@@ -205,6 +205,7 @@ Json encryption_suites() {
     }
     return result;
 }
+bool has_encryption_provider(uint8_t id){return available(id);}
 uint64_t encryption_overhead(uint8_t id){return spec(id).overhead;}
 void check_encryption_size(uint8_t id,uint64_t size) {
     spec(id);

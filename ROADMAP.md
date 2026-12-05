@@ -229,28 +229,26 @@ named security milestone to fix a security defect.
 ### 0.1.5 — Encryption Agility
 
 See [encryption research and architecture](docs/design/encryption-agility.md).
-The SDK version changes independently of the container and C ABI. Public
-metadata, header, TOC and presentation resources are non-negotiable.
+Public header, YLSpec metadata, TOC and presentation resources remain
+non-negotiable. Source implementation status (not passing CI evidence):
 
-- [x] Research 10+ AEAD cipher suites and distinct key encapsulation methods.
-- [x] Initial per-resource AES-256-GCM/ChaCha20-Poly1305 selectors, stable IDs,
-  legacy compatibility and fail-closed parsing implemented; CI pending.
-- [ ] Extend selectable suites and verify legacy byte-level compatibility.
-- [ ] Implement domain-separated key derivation for new suites and strict
-  nonce, tag, key and per-suite size constraints.
-- [ ] Add a versioned encryption envelope for extended nonces/tags and hybrid
-  profiles; preserve public metadata-only discovery without a license.
-- [x] Initial mixed AES/ChaCha resource support (source; CI pending).
-- [ ] Reviewed, bounded two-layer profiles; no arbitrary stacking.
-- [ ] Evaluate HPKE and ML-KEM based envelope encryption separately from AEAD.
-- [ ] Expose suite selection, capabilities and identical errors in CLI and
-  all SDKs; maintain existing C ABI structures.
-- [ ] Known-answer tests, corruption/downgrade tests, no-key metadata and
-  presentation tests, cross-language/OS and installed artifact verification.
-- [ ] Benchmark CPU, memory, package overhead and dependency footprint on
-  x86_64 and ARM64; gate optional providers and unsupported platform builds.
-- [ ] Independently review format, crypto implementation and migration before
-  enabling hybrid profiles or publishing v0.1.5.
+- [x] Research 14 AEAD suites and distinct key management methods.
+- [x] Implement all 14 AEAD selectors, stable suite IDs, legacy AES-GCM
+  compatibility and fail-closed readers.
+- [x] Implement domain-separated HKDF, strict nonce/tag/size policies and
+  fixed payload envelopes for long nonces and tags.
+- [x] Implement mixed-resource encryption and named AES-256-GCM +
+  ChaCha20-Poly1305 layered profile.
+- [x] Expose suite selectors and native capabilities in CLI and all SDKs.
+- [x] Add known-answer/negative, mixed, metadata-only and public-preview tests.
+- [x] Require all 15 encrypted profiles in SDK packaging builds.
+- [ ] Verify final same-commit CI matrix, including every provider and
+  installed distribution.
+- [ ] Independently review crypto/format migration and measure throughput,
+  peak RSS, dependency and package overhead.
+- [ ] Design and evaluate HPKE, ML-KEM and other recipient key wrapping
+  separately; not implemented by the layered payload profile.
+- [ ] Publish only after acceptance and explicit release authorization.
 
 ### 0.2.0 — Performance Update
 

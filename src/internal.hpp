@@ -19,6 +19,7 @@ uint64_t align(uint64_t n, uint64_t a);
 void zero(std::span<const uint8_t>);
 Bytes encode_record(const Resource&);
 Bytes sha256(std::span<const uint8_t>);
+bool has_encryption_provider(uint8_t suite);
 uint64_t encryption_overhead(uint8_t suite);
 void check_encryption_size(uint8_t suite,uint64_t encoded_size);
 void prepare_encryption(Resource&);

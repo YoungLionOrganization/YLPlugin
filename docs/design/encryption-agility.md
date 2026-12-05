@@ -24,22 +24,26 @@ A suite is a specific cipher/mode/key size, not a claim of a distinct primitive.
 The existing default remains AES-256-GCM. Keep implementations in established
 libraries, not custom cipher implementations.
 
-| Candidate AEAD suite | Key bytes | Nonce bytes | Tag bytes | Provider / status |
-|---|---:|---:|---:|---|
-| AES-256-GCM | 32 | 12 | 16 | Existing OpenSSL EVP, legacy ID 1 |
-| ChaCha20-Poly1305 (IETF) | 32 | 12 | 16 | OpenSSL EVP, initial implementation ID 2; CI pending |
-| AES-128-GCM | 16 | 12 | 16 | OpenSSL EVP; domain-separated key |
-| AES-192-GCM | 24 | 12 | 16 | OpenSSL EVP; domain-separated key |
-| AES-128-CCM | 16 | 12 | 16 | OpenSSL EVP; 24-bit length bound |
-| AES-256-CCM | 32 | 12 | 16 | OpenSSL EVP; 24-bit length bound |
-| AES-128-GCM-SIV | 16 | 12 | 16 | RFC 8452, OpenSSL 3.2+ optional |
-| AES-256-GCM-SIV | 32 | 12 | 16 | RFC 8452, OpenSSL 3.2+ optional |
-| AES-256-OCB | 32 | 12 | 16 | OpenSSL default provider when available; not universal |
-| AES-256-SIV | 64 | no external nonce required | 16 | RFC 5297; OpenSSL naming denotes AES component size; derive 64 bytes |
-| XChaCha20-Poly1305 | 32 | 24 | 16 | libsodium optional; extended nonce |
-| AEGIS-128L | 16 | 16 | 32 | libsodium 1.0.19+ optional; choose full tag |
-| AEGIS-256 | 32 | 32 | 32 | libsodium 1.0.19+ optional; choose full tag |
-| Ascon-AEAD128 | 16 | 16 | 16 | NIST SP 800-232; vetted conforming library required |
+| ID | Canonical selector | Key bytes | Nonce bytes | Tag bytes | Payload overhead |
+|---:|---|---:|---:|---:|---:|
+| 0 | none | 0 | 0 | 0 | 0 |
+| 1 | aes-256-gcm | 32 | 12 | 16 | 0 |
+| 2 | chacha20-poly1305 | 32 | 12 | 16 | 0 |
+| 3 | aes-128-gcm | 16 | 12 | 16 | 0 |
+| 4 | aes-192-gcm | 24 | 12 | 16 | 0 |
+| 5 | aes-128-ccm | 16 | 12 | 16 | 0 |
+| 6 | aes-256-ccm | 32 | 12 | 16 | 0 |
+| 7 | aes-128-gcm-siv | 16 | 12 | 16 | 0 |
+| 8 | aes-256-gcm-siv | 32 | 12 | 16 | 0 |
+| 9 | aes-256-ocb | 32 | 12 | 16 | 0 |
+| 10 | aes-256-siv | 64 | 12 (in AAD) | 16 | 1 |
+| 11 | xchacha20-poly1305 | 32 | 24 | 16 | 40 |
+| 12 | aegis-128l | 16 | 16 | 32 | 48 |
+| 13 | aegis-256 | 32 | 32 | 32 | 64 |
+| 14 | ascon-aead128 | 16 | 16 | 16 | 32 |
+| 15 | aes-256-gcm+chacha20-poly1305 | 32 + 32 | 12 + 12 | 16 + 16 | 56 |
+
+IDs 1–10 use OpenSSL EVP; 7–8 require OpenSSL 3.2+ (use a currently patched provider). IDs 11–13 use libsodium 1.0.19+; ID 14 uses the pinned upstream Ascon reference. ID 15 composes independently derived keys using established EVP primitives. Full SDK packaging requires all fifteen encrypted suites; minimal source builds may opt out of libsodium and report missing providers explicitly.
 
 CCM with a 12-byte nonce supports at most 2^24-1 bytes of message; enforce
 before allocation or provider calls. GCM-SIV/SIV mitigate accidental nonce
@@ -73,12 +77,12 @@ and distinguish password-based security from random-key security. HKDF
 1. Mixed resources: package contains records protected by different suites or
    no encryption. Each resource has one explicit suite/key ID, no implicit
    downgrade. Public preview records always use none.
-2. Layered payload: only allow named reviewed profiles (initial candidate
+2. Layered payload: only allow named reviewed profiles (implemented development profile
    AES-256-GCM + ChaCha20-Poly1305), with independent keys, nonces and tags,
    a canonical authenticated profile transcript, exact reverse decryption,
    bounded overhead and no release of unauthenticated plaintext. Do not claim
    that composing two algorithms doubles security. Do not allow unlimited
-   caller-chosen cipher chains. Enable only after review and test vectors.
+   caller-chosen cipher chains. Production enablement requires independent review and completed conformance.
 3. Envelope encryption: a random content DEK protects the resource; one or
    more recipient key encapsulations/wrappings protect that DEK. Multi-recipient
    OR policy is distinct from a hybrid KEM requiring both components. Store
@@ -96,36 +100,26 @@ output, not path-derived. Enforce per-key usage bounds and rotate keys.
 New suites must domain-separate keys from legacy AES and other suites using a
 standard KDF. Never truncate a shared raw key arbitrarily across suites.
 
-For extended nonce/tag or hybrid/envelope profiles, design a separately
-versioned bounded resource envelope and feature contract before assigning wire
-IDs. Bind suite/profile IDs, canonical TOC record (tag slots zeroed), stage
-order, nonce/tag lengths and resource identity to authentication. Authenticate
-envelopes before decompression/returning data. Define exact offsets, stored
-sizes, allocation limits, overflow checks and canonical serialization. Unknown
-mandatory versions/profiles, malformed lengths or absent providers fail closed.
-Never treat unknown encrypted bytes as plaintext; public preview readers
-must never return encrypted records as preview data. No secret in metadata.
+Extended nonce/tag and hybrid profiles now use fixed, versioned-by-suite
+payload envelopes with no variable-size allocation header. See the normative
+specification for exact byte layout and domain separation. The recipient
+envelope/KEM work below remains a separate proposed extension.
 
-## Implementation sequence and validation
+## Implementation and remaining acceptance
 
-- Add explicit native suite selector, strict JSON/CLI parsing and a compatibility
-  default preserving existing key-ID behavior. First add IETF ChaCha20-Poly1305
-  using OpenSSL EVP and HKDF domain separation. Add a fixture with mixed AES
-  and ChaCha records and public presentation assets.
-- Add AES-GCM key-size variants; then CCM with distinct EVP initialization and
-  length handling. Gate GCM-SIV and OCB on provider availability. Extended
-  envelope design precedes XChaCha, AEGIS, Ascon, SIV and layered profiles.
-- Keep existing C ABI structure sizes; use additive options/API and canonical
-  suite identifiers. All SDKs share one native implementation. Exact integer
-  limits and callback ownership remain unchanged.
-- Known-answer tests for every enabled suite, empty and maximum-sized inputs,
-  wrong keys, bit flips in tags/ciphertext/AAD, algorithm substitution, nonce
-  tamper, unknown IDs, absent providers, mixed packages, old-reader rejection,
-  sign/verify, compressed data, metadata-only/no-key public preview reads,
-  failed-write cleanup and cancellation.
-- Benchmark actual CPU time/throughput, RSS, binary sizes, dependencies and
-  package overhead. No fabricated speed claims; collect x86_64/ARM64 results
-  with and without hardware crypto. No release until same-commit CI passes.
+- Implemented: all 14 suite selectors, 15th fixed AES/ChaCha profile,
+  mixed resources, HKDF domain separation, public metadata/presentation policy,
+  strict bounds, provider capability discovery and all existing language SDKs.
+- Added: cross-implementation known-answer vectors, official Ascon/AEGIS
+  vectors, roundtrip/negative cases, public preview tests and required
+  full-provider SDK packaging checks. Results remain pending CI.
+- OpenSSL 3.5.10 and libsodium 1.0.22 are pinned on Linux SDK builds;
+  macOS/Windows use tested platform dependencies. Minimal source builds may
+  omit libsodium, but must report unavailable suites.
+- Remaining: CI results on all platforms, independent security review,
+  performance/footprint benchmarks and recipient key-wrapping/KEM profiles.
+  Do not publish 0.1.5 until those release criteria are evaluated.
+
 
 ## Sources
 

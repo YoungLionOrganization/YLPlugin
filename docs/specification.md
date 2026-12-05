@@ -25,7 +25,7 @@ never by copying a compiler struct. Header size is 128 bytes:
 | 8 | 2 | container major = 1 |
 | 10 | 2 | container minor = 0 |
 | 12 | 4 | header bytes = 128 |
-| 16 | 8 | mandatory features: Zstd=1, AES-GCM=2, signature=4 |
+| 16 | 8 | mandatory features: Zstd=1, encrypted records=2, signature=4 |
 | 24 | 8 | exact file length (trailing bytes forbidden) |
 | 32 | 8 | metadata offset = 128 |
 | 40 | 8 | metadata frame length |
@@ -57,7 +57,7 @@ String lengths are u16; path is 1..1024 bytes; other strings are 0..255 bytes
 |---:|---:|---|
 | 0 | 4 | total record bytes |
 | 4 | 1 | compression: store=0, Zstd=1 |
-| 5 | 1 | encryption: none=0, AES-256-GCM=1; development extension ChaCha20-Poly1305=2 |
+| 5 | 1 | encryption suite ID; see authenticated encryption table |
 | 6 | 1 | extraction: auto=0, direct-required=1, extract-required=2 |
 | 7 | 1 | reserved |
 | 8 | 8 | absolute payload offset |
@@ -70,8 +70,8 @@ String lengths are u16; path is 1..1024 bytes; other strings are 0..255 bytes
 | 42 | 2 | encryption key ID length |
 | 44 | 4 | reserved |
 | 48 | 32 | SHA-256 of decoded plaintext |
-| 80 | 12 | AEAD nonce, or zeros |
-| 92 | 16 | AEAD tag, or zeros |
+| 80 | 12 | 12-byte inline nonce, or zeros |
+| 92 | 16 | 16-byte inline tag, or zeros |
 | 108 | 20 | reserved |
 
 Payload records MUST appear in TOC order at the next aligned offset. Gaps MUST
@@ -89,14 +89,14 @@ A package may exceed 4 GiB using multiple records and increased aggregate limits
 offsets and I/O are 64-bit. Streaming is per record; arbitrary-size single-record
 decoding and chunked resources are not implemented in 1.0.
 
-Store MUST have stored_size == plaintext_size. Zstd MUST contain exactly one
+Store MUST have stored_size minus suite-specific envelope/marker overhead == plaintext_size. Zstd MUST contain exactly one
 complete standard frame, no trailing/concatenated frames or dictionaries; its
 known content size MUST match plaintext_size. Decoding MUST respect output and
 window limits. RCC defaults to store to avoid double compression.
 
 ## Authentication and confidentiality
 
-AES-256-GCM encrypts the compressed record. Nonces MUST be generated with the
+Encryption protects the encoded record (compressed if compression is enabled). Nonces MUST be generated with the
 cryptographic RNG independently for each encryption, never derived from a path.
 AAD is the complete TOC record with bytes 92..107 zeroed, including strings and
 padding. A 32-byte key is supplied by a synchronous host callback keyed by key
@@ -104,17 +104,92 @@ ID. Authentication MUST complete before decompression or releasing plaintext.
 SHA-256 MUST match before decoded bytes are returned. Metadata contains no keys.
 Repacking encrypted records generates fresh nonces. Encryption is not perfect DRM.
 
-### 0.1.5 development: encryption selector 2
+### 0.1.5 development: authenticated encryption suite registry
 
-ID 2 uses IETF ChaCha20-Poly1305 (RFC 8439), 12-byte nonce and 16-byte tag,
-with exactly the same TOC AAD and ciphertext length as ID 1. The host callback
-still supplies a 32-byte master key. Derive the 32-byte ChaCha key using HKDF-SHA256
-(RFC 5869, extract-and-expand), salt = 32 zero bytes, info = ASCII
-`YLPlugin/payload/ChaCha20-Poly1305/v1` without the NUL terminator, IKM = master
-key. ID 1 retains its raw AES key for compatibility. Unknown suite IDs fail
-closed; 0.1.4 indexed readers reject ID 2, but metadata-only discovery remains
-unchanged. The public header, metadata, TOC and presentation bytes must never
-be encrypted. This development extension requires conformance before release.
+The following IDs are assigned by this development implementation. ID 1
+preserves the exact 0.1.4 byte/key contract; unknown IDs fail closed.
+The existing 128-byte TOC record is unchanged. Older indexed readers reject
+new IDs, while metadata-only readers continue to work. Header, YLSpec frame,
+TOC and declared presentation resources MUST remain plaintext.
+No key or password is stored in metadata.
+
+| ID | Canonical selector | Key bytes | Nonce bytes | Tag bytes | Payload overhead |
+|---:|---|---:|---:|---:|---:|
+| 0 | none | 0 | 0 | 0 | 0 |
+| 1 | aes-256-gcm | 32 | 12 | 16 | 0 |
+| 2 | chacha20-poly1305 | 32 | 12 | 16 | 0 |
+| 3 | aes-128-gcm | 16 | 12 | 16 | 0 |
+| 4 | aes-192-gcm | 24 | 12 | 16 | 0 |
+| 5 | aes-128-ccm | 16 | 12 | 16 | 0 |
+| 6 | aes-256-ccm | 32 | 12 | 16 | 0 |
+| 7 | aes-128-gcm-siv | 16 | 12 | 16 | 0 |
+| 8 | aes-256-gcm-siv | 32 | 12 | 16 | 0 |
+| 9 | aes-256-ocb | 32 | 12 | 16 | 0 |
+| 10 | aes-256-siv | 64 | 12 (in AAD) | 16 | 1 |
+| 11 | xchacha20-poly1305 | 32 | 24 | 16 | 40 |
+| 12 | aegis-128l | 16 | 16 | 32 | 48 |
+| 13 | aegis-256 | 32 | 32 | 32 | 64 |
+| 14 | ascon-aead128 | 16 | 16 | 16 | 32 |
+| 15 | aes-256-gcm+chacha20-poly1305 | 32 + 32 | 12 + 12 | 16 + 16 | 56 |
+
+Let E be the encoded resource bytes (store or one Zstd frame), L its byte
+length, R the exact TOC record with bytes 92..107 zeroed, and M the 32-byte
+master key from the callback. All concatenations below are byte concatenations;
+stage constants are single bytes. Every encrypted record requires a key ID.
+ID 0 requires no key ID and zero nonce/tag. L plus overhead MUST equal stored
+size; for store L MUST equal decoded size. Size and expansion limits MUST use
+L for compressed-byte ratio and stored size for allocation. CCM limits L to
+0xffffff (12-byte nonce, L-field of 3 bytes); encoded encrypted inputs also
+obey the native INT_MAX-64 limit.
+
+**Key schedule.** ID 1 uses M directly. All IDs 2–14 use HKDF-SHA256
+(RFC 5869 extract-and-expand) with IKM M, salt = 32 zero bytes, info =
+ASCII `YLPlugin/payload/<selector>/v1` without terminating NUL, output length
+from the table. Exception for ID 2: info is exactly
+`YLPlugin/payload/ChaCha20-Poly1305/v1` (case-sensitive, compatible with the
+initial ID 2 implementation). ID 15 uses two independent HKDF outputs as
+specified below. Keys MUST be cryptographically random 32-byte master keys,
+not raw passwords. Host key rotation/usage limits are mandatory deployment
+responsibilities; random nonce collisions are not mathematically impossible.
+
+**Inline profiles, IDs 1–9.** Generate the 12-byte TOC nonce before forming R.
+AEAD encrypts E with nonce and AAD R; place 16-byte tag in TOC tag field and
+ciphertext in payload. Authentication MUST complete before decoded bytes escape.
+No change to legacy ID 1.
+
+**SIV, ID 10.** Generate 12 random bytes in the TOC nonce field (included in
+R). AES-256-SIV means two AES-256 component keys (64-byte total RFC 5297 key).
+Pass R as a single associated-data component, no separate external IV.
+Encrypt byte 0x01 followed by E; store the resulting ciphertext in payload,
+SIV in TOC tag field. On decrypt verify tag, require marker 0x01, then remove
+it. This explicit marker permits empty E even on providers that reject an
+empty SIV data update. The marker adds one stored byte.
+
+**Envelope profiles, IDs 11–14.** TOC nonce and tag fields MUST be all zero.
+Generate a nonce N of the exact length from the table. AEAD encrypts E with
+nonce N and AAD `R || 0x00 || N`. Payload is `N || tag || ciphertext`, no
+additional length fields. Use full 256-bit tags for AEGIS (RFC 10032) and
+the NIST SP 800-232 Ascon-AEAD128 variant, not the older Ascon-128a wire format.
+
+**Fixed layered hybrid, ID 15.** TOC nonce/tag fields MUST be all zero.
+Generate independent 12-byte nonces N1,N2. K1,K2 are 32-byte HKDF-SHA256
+outputs with the same IKM/salt as above, info exactly
+`YLPlugin/payload/hybrid/aes-256-gcm+chacha20-poly1305/inner/v1` and
+`YLPlugin/payload/hybrid/aes-256-gcm+chacha20-poly1305/outer/v1`.
+Inner AES-256-GCM encrypts E with K1,N1 and AAD `R || 0x01 || N1 || N2`,
+producing C1,T1. Outer IETF ChaCha20-Poly1305 encrypts C1 with K2,N2 and AAD
+`R || 0x02 || N1 || N2 || T1`, producing C2,T2.
+Payload = `N1 || N2 || T1 || T2 || C2` (56-byte overhead). On read verify
+outer tag first, then inner tag, then decompress/hash-check. Never return
+intermediate plaintext. This is a single-master-key layered profile, not a
+two-recipient KEM or security multiplication claim.
+
+Providers MUST NOT be silently substituted. Missing algorithms return
+UNSUPPORTED. A known suite can be indexed for discovery without a provider;
+preflight must report it unsupported for execution. Invalid envelope lengths,
+reserved fields, missing key, wrong key, modified nonce/tag/AAD/ciphertext and
+unknown suite IDs fail closed. Format remains experimental until conformance
+and independent cryptographic review.
 
 The optional 128-byte signature block is:
 

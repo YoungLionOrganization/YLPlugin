@@ -308,3 +308,11 @@ Fresh repository readback independently matched the proposed description,
 published Wiki homepage and all 15 topics. Funding still points to the owner's
 Patreon configuration. Repository setup and live Wiki publication are complete;
 the integration's administration restriction is retained as a capability note.
+
+## 0.1.5 encryption-agility development
+
+The source adds known-answer tests for every researched primitive/provider and
+fixed layered profile, negative authentication and envelope tests, plus package
+roundtrips and public metadata/preview checks. Full SDK builds require all 15
+encrypted profiles. Added tests are not evidence of passing platform CI; record
+the exact successful candidate commit when results are available.

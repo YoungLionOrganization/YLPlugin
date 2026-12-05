@@ -97,7 +97,9 @@ Json candidate(const Package& package,const Host& host,const Target& t,const Ent
     j["memory_required"]=memory; j["storage_required"]=storage;
     if((memory&&!host.memory)||(storage&&!host.storage)) reject("UNKNOWN","host memory/storage budget is unknown");
     if((host.memory&&memory>host.memory)||(host.storage&&storage>host.storage)) reject("RESOURCE_LIMIT","host resource budget exceeded");
-    if(r.encryption) {
+    if(r.encryption&&!has_encryption_provider(r.encryption))
+        reject("UNSUPPORTED","payload encryption provider unavailable");
+    else if(r.encryption) {
         struct ScopedKey {
             std::array<uint8_t,32> value{};
             ~ScopedKey() { OPENSSL_cleanse(value.data(),value.size()); }

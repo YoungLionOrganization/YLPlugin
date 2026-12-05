@@ -99,3 +99,15 @@ platform wheels add runtime autodiscovery. See [compatibility](compatibility.md)
 For benchmark runs use a Release build without sanitizers. The
 [performance guide](performance.md) describes the isolated-process harness;
 [troubleshooting](troubleshooting.md) covers version and runtime loading failures.
+
+## 0.1.5 development: full encryption providers
+
+Minimal source builds keep the OpenSSL 3.0 baseline and vendored NIST Ascon.
+To build all fourteen AEAD suites plus the fixed hybrid, use a patched
+OpenSSL 3.2+ (Linux SDK CI uses 3.5.10), libsodium 1.0.19+ (CI 1.0.22),
+then configure with `-DYLPLUGIN_SODIUM=ON -DYLPLUGIN_REQUIRE_ALL_CRYPTO=ON`.
+On POSIX expose libsodium through pkg-config; Windows vcpkg supplies
+`unofficial-sodium::sodium`. Static SDK builds link its static archive.
+The Linux CI script `tools/build_crypto_dependencies.sh` builds pinned
+upstream checkouts; see SOURCES.md. Full conformance fails if any provider is
+missing. Run `ylplugin encryption-suites --json` to inspect a specific build.

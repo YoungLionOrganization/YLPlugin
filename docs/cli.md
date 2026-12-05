@@ -121,17 +121,15 @@ None authenticates a publisher or executes plugin code.
 
 ## 0.1.5 development: payload encryption selection
 
-The unreleased source supports AES-256-GCM (default with a key ID) and the new
-ChaCha20-Poly1305 suite. Both require a 32-byte raw master key. Example:
-
 ```sh
+ylplugin encryption-suites --json
 ylplugin encrypt plaintext.ylplugin --output encrypted.ylplugin \
-  --key-id license --key-file content.key --encryption chacha20-poly1305
+  --key-id license --key-file content.key --encryption aes-256-gcm+chacha20-poly1305
 ```
 
-Explicit resource plans select `"encryption":"chacha20-poly1305"` or
-`"aes-256-gcm"` with a matching key ID, or `"none"` without a key. This
-allows mixed algorithms per resource. Public presentation records stay
-plaintext; metadata-only discovery still needs no keys. See the
-[encryption design](design/encryption-agility.md). CI is pending for this
-unreleased implementation; layered hybrid profiles are not implemented yet.
+Use any available canonical selector from [the suite registry](specification.md#015-development-authenticated-encryption-suite-registry). Existing AES-256-GCM
+remains the default. Per-resource JSON `encryption` accepts names or exact
+integer IDs 0–15. ID 0 requires an absent key ID. ID 15 is the fixed layered
+AES/ChaCha profile. Both mixed-resource and layered encryption are available
+in source; metadata and presentation resources stay public.
+No silent downgrade when a provider is absent. CI is pending.
