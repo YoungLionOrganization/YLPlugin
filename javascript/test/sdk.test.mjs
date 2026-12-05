@@ -59,6 +59,11 @@ test('ESM/CJS native roundtrip, bigint permissions and deterministic builder', (
       assert.throws(() => p.read('catalog.json', {cancel: () => true}), code(10));
       create(join(work, 'built'), manifest, [resource]);
       assert.deepEqual(readFileSync(join(work, 'built')), readFileSync(fixture));
+      for (const patch of [{alignment: 2**32+8}, {alignment: 8.5}, {alignment: true},
+          {compression: 0.5}, {compression: 2**32}, {extraction: -1}, {extraction: '1'},
+          {unknown_field: 1}, {file: 3}]) {
+        assert.throws(() => create(join(work, 'invalid-plan'), manifest, [{...resource, ...patch}]), code(3));
+      }
       const unknown = new Package(join(root, 'tests/vectors/unsupported-profile.ylplugin'));
       try { assert.throws(() => unknown.targets, code(2)); } finally { unknown.close(); }
     } finally { p.close(); }

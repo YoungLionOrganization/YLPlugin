@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 
 #include "api.hpp"
+#include "../../src/build_plan.hpp"
 #include <ylplugin/ylplugin.h>
 #include <ylplugin/presentation.hpp>
 
@@ -64,20 +65,7 @@ Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const u
         return discovery.read(args.at("id").get<std::string>(),cb.cancel);
     }
     if(op=="create") {
-        std::vector<Input> inputs;
-        for(const auto& j:args.at("resources")) {
-            Input in;in.path=j.at("path").get<std::string>();in.file=path(j.at("file").get<std::string>());
-            in.media=j.value("media",std::string("application/octet-stream"));in.variant=j.value("variant",std::string());
-            in.key_id=j.value("key_id",std::string());
-            if(j.contains("encryption"))in.encryption=encryption_suite_from_json(j.at("encryption"));
-            auto compression=j.value("compression",0),extraction=j.value("extraction",0);
-            check(compression>=0&&compression<=1&&extraction>=0&&extraction<=2,"invalid compression/extraction selector");
-            in.compression=static_cast<uint8_t>(compression);in.extraction=static_cast<uint8_t>(extraction);
-            if(j.contains("alignment"))check(j.at("alignment").is_number_integer()&&
-                (j.at("alignment").is_number_unsigned()||j.at("alignment").get<int64_t>()>=0)&&j.at("alignment").get<uint64_t>()<=UINT32_MAX,"alignment must fit uint32");
-            in.alignment=j.value("alignment",uint32_t(8));
-            inputs.push_back(std::move(in));
-        }
+        auto inputs=ylp::detail::parse_resource_plan(args.at("resources"));
         BuildOptions options;options.keys=cb.keys;options.cancel=cb.cancel;
         create(path(args.at("output").get<std::string>()),args.at("manifest").get<std::string>(),std::move(inputs),options);return {};
     }

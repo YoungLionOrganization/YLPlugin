@@ -49,6 +49,15 @@ public final class SmokeTest {
             }
             YLPlugin.create(work.resolve("roundtrip").toString(), manifest, List.of(resource));
             check(Arrays.equals(Files.readAllBytes(work.resolve("roundtrip")), Files.readAllBytes(Path.of(fixture))));
+            for (Map<String,Object> patch : List.<Map<String,Object>>of(
+                    Map.of("alignment",4294967304L), Map.of("alignment",8.5), Map.of("alignment",true),
+                    Map.of("compression",0.5), Map.of("compression",4294967296L),
+                    Map.of("extraction",-1), Map.of("extraction","1"),
+                    Map.of("unknown_field",1), Map.of("file",3))) {
+                Map<String,Object> invalid = new java.util.HashMap<>(resource);
+                invalid.putAll(patch);
+                rejected(() -> YLPlugin.create(work.resolve("invalid-plan").toString(), manifest, List.of(invalid)),3);
+            }
             Path readme = work.resolve("README.md"); Files.writeString(readme, "# Read me\n");
             String presentationManifest = manifest + "\n[extensions.\"xyz.younglion.ylplugin.presentation\"]\nversion = \"1.0\"\n[[extensions.\"xyz.younglion.ylplugin.presentation\".assets]]\nid = \"readme\"\nrole = \"readme\"\nresource = \"README.md\"\nmedia_type = \"text/markdown\"\nformat = \"markdown\"\nencoding = \"utf-8\"\noffset = 0\nlength = 0\nsha256 = \"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"\n";
             String preview = work.resolve("presented").toString();

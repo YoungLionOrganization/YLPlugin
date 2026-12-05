@@ -4,6 +4,7 @@
 #include <ylplugin/ylplugin.h>
 #include <ylplugin/presentation.hpp>
 #include "internal.hpp"
+#include "build_plan.hpp"
 #include <cstdlib>
 #include <cstring>
 
@@ -154,18 +155,8 @@ ylp_status ylp_extract(const ylp_package* p,const char* dest,const char* selecti
     return guard(e,[&]{check(p&&dest&&selection);auto paths=ylp::Json::parse(selection).get<std::vector<std::string>>();p->value.extract(std::filesystem::path(reinterpret_cast<const char8_t*>(dest)),paths,keys(k,kc),cancel(c,cc));});
 }
 ylp_status ylp_create(const char* output,const char* manifest,const char* build,ylp_key_fn k,void* kc,ylp_cancel_fn c,void* cc,ylp_error* e) {
-    return guard(e,[&]{check(output&&manifest&&build);std::vector<ylp::Input> inputs;
-        auto j=ylp::Json::parse(build);for(const auto& r:j.at("resources")) {
-            ylp::Input in;in.path=r.at("path").get<std::string>();in.file=utf8_path(r.at("file").get<std::string>());
-            in.media=r.value("media",std::string("application/octet-stream"));in.variant=r.value("variant",std::string());
-            in.key_id=r.value("key_id",std::string());
-            if(r.contains("encryption"))in.encryption=ylp::encryption_suite_from_json(r.at("encryption"));
-            auto compression=r.value("compression",0),extraction=r.value("extraction",0);check(compression>=0&&compression<=1&&extraction>=0&&extraction<=2);
-            in.compression=static_cast<uint8_t>(compression);in.extraction=static_cast<uint8_t>(extraction);
-            if(r.contains("alignment"))check(r.at("alignment").is_number_integer()&&
-                (r.at("alignment").is_number_unsigned()||r.at("alignment").get<int64_t>()>=0)&&r.at("alignment").get<uint64_t>()<=UINT32_MAX);
-            in.alignment=r.value("alignment",uint32_t(8));inputs.push_back(std::move(in));
-        }
+    return guard(e,[&]{check(output&&manifest&&build);auto j=ylp::Json::parse(build);
+        auto inputs=ylp::detail::parse_resource_plan(j.at("resources"));
         ylp::BuildOptions options;options.keys=keys(k,kc);options.cancel=cancel(c,cc);ylp::create(std::filesystem::path(reinterpret_cast<const char8_t*>(output)),manifest,std::move(inputs),options);});
 }
 ylp_status ylp_sign(const char* input,const char* output,const char* id,const uint8_t* pem,size_t n,ylp_error* e) {

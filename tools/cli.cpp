@@ -4,6 +4,7 @@
 #include <ylplugin/ylplugin.hpp>
 #include <ylplugin/ylplugin.h>
 #include <ylplugin/presentation.hpp>
+#include "../src/build_plan.hpp"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
@@ -82,15 +83,7 @@ std::vector<Input> plan(const Args& a) {
     if(!a.option("--plan").empty()) {
         if(a.options.contains("--encryption"))throw Error(Code::invalid_metadata,"use per-resource encryption selectors in --plan");
         auto path=std::filesystem::absolute(fs(a.option("--plan")));auto j=Json::parse(text(path));
-        for(const auto& r:j.at("resources")) {
-            Input in;in.path=r.at("path").get<std::string>();in.file=path.parent_path()/fs(r.at("file").get<std::string>());
-            in.media=r.value("media",std::string("application/octet-stream"));in.variant=r.value("variant",std::string());
-            in.key_id=r.value("key_id",std::string());in.alignment=r.value("alignment",uint32_t(8));
-            if(r.contains("encryption"))in.encryption=encryption_suite_from_json(r.at("encryption"));
-            auto c=r.value("compression",0),e=r.value("extraction",0);
-            if(c<0||c>1||e<0||e>2)throw Error(Code::invalid_metadata,"invalid codec/extraction value");
-            in.compression=static_cast<uint8_t>(c);in.extraction=static_cast<uint8_t>(e);inputs.push_back(std::move(in));
-        }
+        inputs=detail::parse_resource_plan(j.at("resources"),path.parent_path());
     } else {
         auto root=std::filesystem::path(reinterpret_cast<const char8_t*>(a.required("--root").c_str()));
         auto codec=a.option("--compression","store");if(codec!="store"&&codec!="zstd")throw Error(Code::unsupported,"compression must be store or zstd");

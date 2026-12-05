@@ -129,6 +129,26 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     python_output = work / "python-built.ylplugin"
     library.create(python_output, manifest, [{"path": "game.rcc", "file": str(fixture), "media": "application/x-qt-resource"}])
     assert python_output.read_bytes() == output.read_bytes()
+    # The native parser is shared by CLI and bindings. Reject truncation,
+    # wraparound, incorrect types and unknown resource fields before output.
+    valid_row = {"path": "game.rcc", "file": str(fixture), "media": "application/x-qt-resource"}
+    plan_path = work / "strict-plan.json"
+    for field, value in [("alignment", 2**32+8), ("alignment", 8.5),
+                         ("alignment", True), ("alignment", -1),
+                         ("compression", 0.5), ("compression", 2**32),
+                         ("extraction", -1), ("extraction", "1"),
+                         ("unknown_field", 1), ("file", 3)]:
+        row = dict(valid_row, **{field: value})
+        plan_path.write_text(json.dumps({"resources": [row]}))
+        bad_output = work / "invalid-plan-output"
+        run("create", "--plan", plan_path, "--manifest", ROOT / "examples/plugin.ylspec",
+            "--output", bad_output, expected=3)
+        rejected(lambda: library.create(bad_output, manifest, [row]), 3)
+        assert not bad_output.exists()
+    plan_path.write_text(json.dumps({"resources": [valid_row]}))
+    run("create", "--plan", plan_path, "--manifest", ROOT / "examples/plugin.ylspec",
+        "--output", work / "strict-plan-valid")
+    assert (work / "strict-plan-valid").read_bytes() == output.read_bytes()
     library.sign(python_output, work / "python-signed", "publisher", private.read_bytes())
     run("verify", work / "python-signed", "--key-id", "publisher", "--public-key", public, "--json")
     resources = work / "resources"
