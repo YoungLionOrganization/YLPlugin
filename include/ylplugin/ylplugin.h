@@ -60,6 +60,8 @@ typedef struct {
     const uint8_t *bytes; size_t byte_count;
 } ylp_permission;
 YLP_API const char *ylp_version(void);
+/* JSON array of stable suite IDs and runtime provider availability. Free with ylp_buffer_free. */
+YLP_API ylp_status ylp_encryption_suites(ylp_buffer*, ylp_error*);
 /* Discovery only: header + YLSpec frame; no TOC/payload/signature reads. */
 YLP_API ylp_status ylp_read_metadata(const char *path, const ylp_limits*, ylp_buffer *out, ylp_error*);
 YLP_API ylp_status ylp_read_metadata_reader(uint64_t size, ylp_read_at_fn, void *context,
@@ -108,7 +110,7 @@ YLP_API ylp_status ylp_check(const ylp_package*, const char *host_json, ylp_key_
 YLP_API ylp_status ylp_extract(const ylp_package*, const char *destination, const char *selection_json,
                              ylp_key_fn, void*, ylp_cancel_fn, void*, ylp_error*);
 /* Build JSON: {"resources":[{"path":...,"file":...,"media":...,"compression":0|1,
-   "key_id":...,"encryption":"aes-256-gcm"|"chacha20-poly1305"|"none","variant":...,"extraction":0|1|2,"alignment":8}]} */
+   "key_id":...,"encryption":canonical_suite_name_or_id,"variant":...,"extraction":0|1|2,"alignment":8}]} */
 YLP_API ylp_status ylp_create(const char *output, const char *manifest_toml, const char *build_json,
                             ylp_key_fn, void*, ylp_cancel_fn, void*, ylp_error*);
 YLP_API ylp_status ylp_sign(const char *input, const char *output, const char *key_id,

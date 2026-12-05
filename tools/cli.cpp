@@ -287,7 +287,8 @@ void help() {
       "ylplugin metadata FILE [--json] (header + YLSpec only; unverified discovery)\n"
       "ylplugin create --manifest plugin.ylspec (--root resources | --plan resources.json) --output package.ylplugin\n"
       "  [--project-root DIR [--presentation-plan roles.json] | --no-presentation]\n"
-      "  [--encryption aes-256-gcm|chacha20-poly1305 --key-id ID --key-file raw32bytes]\n"
+      "  [--encryption SUITE --key-id ID --key-file raw32bytes]\n"
+      "ylplugin encryption-suites [--json] (reports available native providers)\n"
       "ylplugin presentation FILE [--json]\n"
       "ylplugin asset FILE --asset ID --output NEW_FILE [--json]\n"
       "ylplugin presentation-check FILE [--json]\n"
@@ -306,6 +307,7 @@ int run(const Args& a) {
     if(a.command=="--version") {std::cout<<ylp_version()<<"\n";return 0;}
     bool machine=a.flags.contains("--json");
     auto print=[&](const Json& j){std::cout<<j.dump(machine?-1:2)<<'\n';};
+    if(a.command=="encryption-suites"){print(encryption_suites());return 0;}
     if(a.command=="metadata") {
         const auto input=a.input();
         auto metadata=read_metadata(fs(input));

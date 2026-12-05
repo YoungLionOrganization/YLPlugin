@@ -88,4 +88,5 @@ function sign(input, output, keyId, privatePem, options) {
   try { call(null, 'sign', {input, output, keyId}, options, secret); }
   finally { secret.fill(0); }
 }
-module.exports = {Package, Presentation, create, sign, readMetadata, presentation, readPresentationAsset, version: metadata.version};
+function encryptionSuites() { return call(null, 'encryptionSuites'); }
+module.exports = {Package, Presentation, encryptionSuites, create, sign, readMetadata, presentation, readPresentationAsset, version: metadata.version};

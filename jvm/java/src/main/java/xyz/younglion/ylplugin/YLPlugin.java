@@ -9,6 +9,11 @@ import java.util.List;
 public final class YLPlugin {
     public static final String VERSION = "0.1.5";
     public static String version() { return (String)Native.invoke(0, "version", "{}", null, null, null, null); }
+    /** Stable suite IDs and actual native provider availability. */
+    @SuppressWarnings("unchecked")
+    public static java.util.List<Map<String, Object>> encryptionSuites() {
+        return (java.util.List<Map<String, Object>>)Native.invoke(0, "encryptionSuites", "{}", null, null, null, null);
+    }
     public static Plugin open(String path) { return new Plugin(path, Map.of()); }
     /** Reads the header and YLSpec frame only, without a Plugin handle or payload scan. */
     public static String readMetadata(String path) { return readMetadata(path, Map.of()); }

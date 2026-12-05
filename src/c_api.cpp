@@ -57,6 +57,9 @@ const ylp::Permission& permission(const ylp_package* p,size_t i,int optional) {
 }
 extern "C" {
 const char* ylp_version(void) { return YLPLUGIN_VERSION; }
+ylp_status ylp_encryption_suites(ylp_buffer* out,ylp_error* e) {
+    empty(out);return guard(e,[&]{check(out);buffer(out,ylp::encryption_suites().dump());});
+}
 ylp_status ylp_read_metadata(const char* path,const ylp_limits* l,ylp_buffer* out,ylp_error* e) {
     empty(out);return guard(e,[&]{check(path&&out);buffer(out,ylp::read_metadata(utf8_path(path),limits(l)));});
 }

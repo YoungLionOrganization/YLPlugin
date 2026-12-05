@@ -54,6 +54,7 @@ void close(Handle* h) {check(h&&!h->busy,"cannot close a handle during a callbac
 Result invoke(Handle* h,const std::string& op,const Json& args,std::span<const uint8_t> binary,const Callbacks& cb) {
     Busy busy(h);
     if(op=="version")return std::string(ylp_version());
+    if(op=="encryptionSuites")return encryption_suites();
     if(op=="readMetadata")return ylp::read_metadata(path(args.at("path").get<std::string>()),limits_from(args.value("limits",Json::object())));
     if(op=="presentation"||op=="readPresentationAsset") {
         PresentationDiscovery discovery(path(args.at("path").get<std::string>()),

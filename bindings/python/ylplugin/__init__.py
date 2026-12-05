@@ -153,6 +153,7 @@ class Library:
         p, s, n, e, b = C.c_void_p, C.c_char_p, C.c_size_t, C.POINTER(_Error), C.POINTER(_Buffer)
         signatures = {
             "ylp_version": ([], s),
+            "ylp_encryption_suites": ([b, e], C.c_int),
             "ylp_open": ([s, p, C.POINTER(p), e], C.c_int),
             "ylp_close": ([p], None),
             "ylp_buffer_free": ([b], None),
@@ -200,6 +201,10 @@ class Library:
 
     def open(self, path: str | os.PathLike, limits: Limits = Limits()) -> Package:
         return Package(self, path, limits)
+
+    def encryption_suites(self) -> list[dict]:
+        """Return the stable suite catalog with actual native provider availability."""
+        return json.loads(self._buffer("ylp_encryption_suites"))
 
     def read_metadata(self, path: str | os.PathLike, limits: Limits = Limits()) -> str:
         """Read only the header and YLSpec frame, without opening a Package/TOC."""

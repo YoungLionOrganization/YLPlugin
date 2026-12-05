@@ -23,3 +23,6 @@ fun readPresentationAsset(path: Path, id: String): ByteArray = YLPlugin.readPres
 
 /** Keeps one native discovery snapshot open for multiple explicit asset reads. */
 fun <T> openPresentation(path: Path, block: (Presentation) -> T): T = YLPlugin.openPresentation(path.toString()).use(block)
+
+/** Native encryption capabilities; no package or key is required. */
+fun encryptionSuites(): List<Map<String, Any>> = YLPlugin.encryptionSuites()
