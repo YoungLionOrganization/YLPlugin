@@ -194,6 +194,11 @@ CLI/C JSON consumers must preserve integer precision themselves.
 Catalog scope is presentation-catalog and integrity_status UNVERIFIED.
 Selected bytes are hash-checked, not publisher-authenticated. Explicit TOC
 agreement checks index attributes and locators, not content or publisher trust.
+Full package validation (CLI `validate` and SDK validation) requires catalog/TOC
+agreement for version 1.0 and checks each public asset's hash and basic
+format/UTF-8 contract without requesting a preview key. An unknown version
+of this namespace fails full validation as unsupported; metadata-only access
+remains available. No catalog is required for legacy packages.
 Full validation, signature verification and preflight are separate. Rendering
 belongs to the host; never execute markup, fetch links or decode unbounded images.
 See [lazy front-page example](../examples/presentation/README.md).

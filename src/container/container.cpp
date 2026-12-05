@@ -445,6 +445,16 @@ Bytes Package::read_slice(const std::string& path,uint64_t offset,size_t count,c
 }
 void Package::validate(const KeyProvider& keys,const Cancel& cancel) const {
     cancelled(cancel); metadata();
+    // Full validation must also enforce the known presentation extension.
+    // Unknown catalog versions fail closed; metadata-only discovery stays separate.
+    check_presentation_toc(*this);
+    const auto catalog=parse_presentation_catalog(document());
+    if(catalog)for(const auto& asset:catalog->assets) {
+        cancelled(cancel);
+        // TOC agreement guarantees a bounded, public store record.
+        const auto bytes=read(asset.resource,{},cancel);
+        validate_presentation_bytes(asset,bytes);
+    }
     for(const auto& r:resources()) {
         cancelled(cancel);
         // A zero-length result still authenticates every source byte. Avoid

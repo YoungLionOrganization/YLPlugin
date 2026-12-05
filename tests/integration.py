@@ -217,6 +217,29 @@ with tempfile.TemporaryDirectory(prefix="ylplugin-integration-") as temporary:
     with library.presentation(bad_index) as preview:
         assert preview.read("readme") == readme
     run("presentation-check", bad_index, expected=3)
+    # Keep the TOC structurally valid and its payload hash unchanged, but
+    # disagree with the catalog's media type. Full validation must reject it.
+    mismatch = bytearray(presented.read_bytes())
+    toc_start = int.from_bytes(mismatch[48:56], "little")
+    toc_end = toc_start + int.from_bytes(mismatch[56:64], "little")
+    media = mismatch.index(b"text/markdown", toc_start, toc_end)
+    mismatch[media] = ord("x")
+    bad_catalog = work / "catalog-toc-mismatch"
+    bad_catalog.write_bytes(mismatch)
+    run("presentation-check", bad_catalog, expected=5)
+    run("validate", bad_catalog, expected=5)
+    with library.open(bad_catalog) as package:
+        assert package.read(asset["resource"]) == readme
+        rejected(lambda: package.validate(), 6)
+    # A known namespace with an unknown version is not fully validated.
+    unknown = bytearray(presented.read_bytes())
+    namespace = unknown.index(b"xyz.younglion.ylplugin.presentation", 128, frame_end)
+    version = unknown.index(b"1.0", namespace, frame_end)
+    unknown[version] = ord("9")
+    future = work / "future-catalog"
+    future.write_bytes(unknown)
+    run("metadata", future)
+    run("validate", future, expected=9)
     presented_encrypted = work / "presented-encrypted"
     run("encrypt", presented, "--output", presented_encrypted, "--key-id", "license", "--key-file", key_path)
     presented_chacha = work / "presented-chacha"
