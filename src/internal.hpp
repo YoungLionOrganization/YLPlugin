@@ -9,6 +9,7 @@
 
 namespace ylp {
 struct PresentationAsset;
+Json preflight_for_runtime(const Package&, const Host&, const std::string& runtime);
 void validate_presentation_bytes(const PresentationAsset&, std::span<const uint8_t>);
 [[noreturn]] inline void fail(Code c, const std::string& m) { throw Error(c,m); }
 inline void require(bool b, Code c, const std::string& m) { if(!b) fail(c,m); }

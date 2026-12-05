@@ -330,7 +330,14 @@ void core(){
     {auto m=manifest();m+="[[data.targets]]\nid=\"primary\"\nhost=\"xyz.other.host\"\napi_min=\"1.0\"\napi_max=\"2.0\"\nentrypoint=\"main\"\n";rejected([&]{create(tmp.path/"duplicate-target",m,{in});},"duplicate target invalid");}
     {auto m=manifest();m+="priority=10\n[[data.entrypoints]]\nid=\"wasm\"\nruntime=\"wasm\"\nruntime_min=\"1.0\"\nruntime_max=\"1.0\"\nresource=\"data.bin\"\n[[data.targets]]\nid=\"unavailable\"\nhost=\"xyz.test.host\"\napi_min=\"1.0\"\napi_max=\"2.0\"\nentrypoint=\"wasm\"\npriority=20\n";
         create(tmp.path/"fallback",m,{in});expect(preflight(Package(tmp.path/"fallback"),host()).at("target")=="primary","runtime fallback selects supported target");
-        m+="fallback=false\n";create(tmp.path/"nofallback",m,{in});expect(preflight(Package(tmp.path/"nofallback"),host()).at("status")=="NEEDS_RUNTIME","fallback false blocks lower target");}
+        m+="fallback=false\n";create(tmp.path/"nofallback",m,{in});expect(preflight(Package(tmp.path/"nofallback"),host()).at("status")=="NEEDS_RUNTIME","fallback false blocks lower target");
+        auto hh=host();hh.runtimes["wasm"]="1.0";Package multi(tmp.path/"nofallback");
+        expect(preflight(multi,hh).at("target")=="unavailable","general preflight keeps multi-runtime priority");
+        Session data(multi,hh,data_adapter());data.prepare();
+        expect(data.stage()==Stage::prepared,"session ignores other runtime even when fallback is disabled");
+        hh.target="unavailable";Session mismatch(multi,hh,data_adapter());
+        rejected([&]{mismatch.prepare();},"explicit target for different runtime rejected");
+    }
     {auto m=manifest();auto start=m.find("host=\"xyz.test.host\"");m.replace(start,std::string("host=\"xyz.test.host\"").size(),"host=\"*\"");create(tmp.path/"generic",m,{in});auto hh=host();expect(preflight(Package(tmp.path/"generic"),hh).at("status")=="UNSUPPORTED","generic opt-in required");hh.allow_generic=true;expect(preflight(Package(tmp.path/"generic"),hh).at("status")=="SUPPORTED","generic still checks compatibility");}
     std::vector<std::future<bool>> futures;for(int i=0;i<8;++i)futures.push_back(std::async(std::launch::async,[&]{for(int j=0;j<25;++j)if(p.read("data.bin")!=content)return false;return true;}));for(auto& f:futures)expect(f.get(),"concurrent reads");
     rejected([&]{p.read("data.bin",{},[]{return true;});},"read cancellation");

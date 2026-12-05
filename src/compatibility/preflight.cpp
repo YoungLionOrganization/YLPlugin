@@ -127,7 +127,7 @@ Host host_from_json(const Json& j) {
         (j.at(key).is_number_unsigned()||j.at(key).get<int64_t>()>=0),Code::invalid_metadata,"resource budget must be nonnegative integer");
     h.memory=j.value("memory",uint64_t(0)); h.storage=j.value("storage",uint64_t(0)); return h;
 }
-Json preflight(const Package& package,const Host& host) {
+Json preflight_for_runtime(const Package& package,const Host& host,const std::string& runtime) {
     Json out={{"status","UNSUPPORTED"},{"candidates",Json::array()},{"reasons",Json::array()},
         {"signature_status",package.signed_package()?"UNVERIFIED":"UNSIGNED"}};
     try {
@@ -136,6 +136,12 @@ Json preflight(const Package& package,const Host& host) {
         else if(host.require_signature) fail(Code::invalid_signature,"host requires an authenticated signature and trust provider");
         const auto& m=package.metadata(); std::vector<const Target*> targets;
         for(const auto& t:m.targets) if((host.target.empty()||t.id==host.target)&&(t.host==host.id||(t.host=="*"&&host.allow_generic))) targets.push_back(&t);
+        if(!runtime.empty()) {
+            std::erase_if(targets,[&](const Target* t) {
+                const auto& e=*std::find_if(m.entrypoints.begin(),m.entrypoints.end(),[&](const auto& v){return v.id==t->entrypoint;});
+                return e.runtime!=runtime;
+            });
+        }
         std::sort(targets.begin(),targets.end(),[&](const Target* a,const Target* b) {
             if((a->host==host.id)!=(b->host==host.id)) return a->host==host.id;
             if(a->priority!=b->priority) return a->priority>b->priority;
@@ -149,7 +155,7 @@ Json preflight(const Package& package,const Host& host) {
             if(out["candidates"].size()==1) for(auto it=c.begin();it!=c.end();++it) out[it.key()]=it.value();
             if(!t->fallback) break;
         }
-        if(targets.empty()) out["reasons"].push_back("no host target matches; generic targets require explicit opt-in");
+        if(targets.empty()) out["reasons"].push_back(runtime.empty()?"no host target matches; generic targets require explicit opt-in":"no host target matches active runtime: "+runtime);
     } catch(const Error& e) {
         if(e.code==Code::cancelled) throw;
         const char* status=e.code==Code::unsupported_profile?"UNSUPPORTED_PROFILE":e.code==Code::invalid_signature?"INVALID_SIGNATURE":
@@ -159,4 +165,5 @@ Json preflight(const Package& package,const Host& host) {
     }
     return out;
 }
+Json preflight(const Package& package,const Host& host) { return preflight_for_runtime(package,host,{}); }
 } // namespace ylp

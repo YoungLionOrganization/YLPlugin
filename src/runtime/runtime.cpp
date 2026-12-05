@@ -97,7 +97,7 @@ void Session::prepare(const Cancel& cancel) {
         cancelled(cancel);
         host_.cancel=cancel;
         // The adapter's actual version overrides an unverified host declaration.
-        host_.runtimes[adapter_->id()]=adapter_->version(); result_=preflight(package_,host_);
+        host_.runtimes[adapter_->id()]=adapter_->version(); result_=preflight_for_runtime(package_,host_,adapter_->id());
         require(result_.at("status").get<std::string>()=="SUPPORTED",Code::runtime,"preflight blocked runtime: "+result_.dump()); stage_=Stage::compatible;
         require(result_.at("runtime").get<std::string>()==adapter_->id(),Code::runtime,"selected runtime differs from adapter");
         auto entry=result_.at("entrypoint").get<std::string>(); const auto& m=package_.metadata();
