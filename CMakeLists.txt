@@ -53,7 +53,8 @@ endif()
 find_package(Threads REQUIRED)
 add_library(ylplugin ${YLPLUGIN_LIBRARY_TYPE} src/container/container.cpp src/metadata/profile.cpp src/metadata/presentation.cpp
   src/crypto/crypto.cpp src/compatibility/preflight.cpp src/runtime/runtime.cpp
-  src/container/extract.cpp src/c_api.cpp)
+  src/container/extract.cpp src/c_api.cpp vendor/ascon/aead.c)
+set_source_files_properties(vendor/ascon/aead.c PROPERTIES COMPILE_DEFINITIONS "crypto_aead_encrypt=ylp_ascon_aead_encrypt;crypto_aead_decrypt=ylp_ascon_aead_decrypt")
 add_library(YLPlugin::ylplugin ALIAS ylplugin)
 target_include_directories(ylplugin PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> PRIVATE src ${ZSTD_INCLUDE_DIR})

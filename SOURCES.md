@@ -36,3 +36,8 @@ Other dependency sources and terms remain upstream:
 Collected dependency license files identify the actual platform distributions.
 No package import downloads executable code. Rebuilding does not require access
 to the project's signing keys or publishing credentials.
+
+Ascon-AEAD128 uses the upstream CC0 reference C implementation at commit
+`446347f21b209f3921c65ece70027c366cbe1693`, vendored under `vendor/ascon` with the upstream license.
+Optional libsodium 1.0.19+ supplies XChaCha20-Poly1305 and AEGIS; its source is
+https://github.com/jedisct1/libsodium and must be recorded by distributors.

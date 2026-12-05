@@ -12,6 +12,10 @@
 #include <sodium.h>
 #endif
 
+extern "C" {
+int ylp_ascon_aead_encrypt(unsigned char*,unsigned long long*,const unsigned char*,unsigned long long,const unsigned char*,unsigned long long,const unsigned char*,const unsigned char*,const unsigned char*);
+int ylp_ascon_aead_decrypt(unsigned char*,unsigned long long*,unsigned char*,const unsigned char*,unsigned long long,const unsigned char*,unsigned long long,const unsigned char*,const unsigned char*);
+}
 namespace ylp {
 std::string hex(std::span<const uint8_t> bytes) {
     static constexpr char chars[]="0123456789abcdef";
@@ -67,7 +71,7 @@ using Cipher=std::unique_ptr<EVP_CIPHER,decltype(&EVP_CIPHER_free)>;
 Cipher fetch(const char* name) {return Cipher(EVP_CIPHER_fetch(nullptr,name,nullptr),EVP_CIPHER_free);}
 bool available(uint8_t id) {
     const auto& s=spec(id);
-    if(id==0)return true;
+    if(id==0||id==14)return true;
     if(id==15)return bool(fetch("AES-256-GCM"))&&bool(fetch("ChaCha20-Poly1305"));
     if(id>=11&&id<=13) {
 #ifdef YLPLUGIN_WITH_SODIUM
@@ -137,7 +141,25 @@ Bytes evp_aead(bool encrypt,const Suite& s,uint8_t id,std::span<const uint8_t> i
 Bytes primitive(bool encrypt,uint8_t id,std::span<const uint8_t> input,std::span<const uint8_t> aad,
                 const uint8_t* key,std::span<const uint8_t> nonce,std::span<uint8_t> tag) {
     const auto& s=spec(id);
-    if(id<11||id==14)return evp_aead(encrypt,s,id,input,aad,key,nonce,tag);
+    if(id<11)return evp_aead(encrypt,s,id,input,aad,key,nonce,tag);
+    if(id==14) {
+        // The pinned upstream NIST reference API uses combined ciphertext/tag.
+        // Keep plaintext private until the function returns successful auth.
+        Bytes output(input.size()+16);ClearOnFailure clean{output,!encrypt};
+        unsigned long long length=0;const uint8_t dummy=0;
+        if(encrypt) {
+            require(ylp_ascon_aead_encrypt(output.data(),&length,input.empty()?&dummy:input.data(),input.size(),
+                    aad.data(),aad.size(),nullptr,nonce.data(),key)==0&&length==input.size()+16,
+                    Code::integrity,"Ascon encryption failed");
+            std::copy_n(output.begin()+static_cast<ptrdiff_t>(input.size()),16,tag.begin());
+        } else {
+            Bytes combined(input.begin(),input.end());combined.insert(combined.end(),tag.begin(),tag.end());
+            require(ylp_ascon_aead_decrypt(output.data(),&length,nullptr,combined.data(),combined.size(),
+                    aad.data(),aad.size(),nonce.data(),key)==0&&length==input.size(),
+                    Code::integrity,"Ascon authentication failed");
+        }
+        output.resize(input.size());clean.armed=false;return output;
+    }
 #ifdef YLPLUGIN_WITH_SODIUM
     require(sodium_init()>=0,Code::unsupported,"libsodium initialization failed");
     Bytes out(input.size()+1);ClearOnFailure clear{out,!encrypt};

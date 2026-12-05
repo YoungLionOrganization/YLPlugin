@@ -26,3 +26,8 @@ with Classpath Exception. Kotlin's standard library remains a Maven dependency.
 Bundled native artifacts include actual collected YLSpec/tomlc17, OpenSSL, Zstd,
 nlohmann-json and applicable tool/header notices. Static builds do not change
 the project's own LGPL-3.0-only license, and Qt is not linked into language bundles.
+
+- Ascon-AEAD128 (NIST SP 800-232): upstream ascon-c reference C implementation,
+  CC0-1.0, `vendor/ascon/LICENSE` and the pinned revision in SOURCES.md.
+- Optional libsodium 1.0.19+: ISC, XChaCha20-Poly1305 and AEGIS; retain the
+  actual installed dependency's license and source provenance when distributing.
