@@ -558,3 +558,21 @@ A presentation catalog supports host-built front pages. It does not install a
 plugin, infer legal permission from a filename, grant execution rights, replace
 preflight, or make a package authentic by hashing its README. YLPkg installation
 and runtime adapters remain separate concerns.
+
+## Verification plan
+
+Baseline `ecdf21565a`. Read the [architecture preamble](ARCHITECTURE.md#system-boundary) and [agent rules](AGENTS.md). These proposed checks track evidence separately from feature delivery. Existing release plans and policies retain their priority.
+
+Start with 1.1. Use its baseline for downstream comparisons. Within each group establish the normal case before the edge case. Record revision, environment, path, input and observed result beside each completed leaf. Keep partial work open and add child IDs without renumbering. Recheck parents after every change.
+
+- [ ] 1.0 Resource planning — [contract](ARCHITECTURE.md#L15-L19)
+  - [ ] 1.1 Compare explicit presentation plans from two SDKs against the same resource tree. [Evidence criteria](ARCHITECTURE.md#L21-L23)
+  - [ ] 1.2 Reject duplicate or malformed resource entries consistently in both SDKs. [Evidence criteria](ARCHITECTURE.md#L25-L27)
+
+- [ ] 2.0 Selective reads — [contract](ARCHITECTURE.md#L29-L33)
+  - [ ] 2.1 Trace reads for one requested icon and account for bytes outside the icon. [Evidence criteria](ARCHITECTURE.md#L35-L37)
+  - [ ] 2.2 Corrupt a descriptor range and verify no unrelated payload is returned. [Evidence criteria](ARCHITECTURE.md#L39-L41)
+
+- [ ] 3.0 Full validation — [contract](ARCHITECTURE.md#L43-L47)
+  - [ ] 3.1 Validate a complete generated package against the catalog. [Evidence criteria](ARCHITECTURE.md#L49-L51)
+  - [ ] 3.2 Tamper with an unrequested presentation file and require full validation to catch it. [Evidence criteria](ARCHITECTURE.md#L53-L55)
