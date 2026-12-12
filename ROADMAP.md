@@ -559,6 +559,14 @@ plugin, infer legal permission from a filename, grant execution rights, replace
 preflight, or make a package authentic by hashing its README. YLPkg installation
 and runtime adapters remain separate concerns.
 
+## Proposed delivery order
+
+Use the linked checks to identify gaps first. If the current implementation already passes, record the evidence and skip the change. These proposals carry no release commitment.
+
+1. Consolidate resource-plan parsing around the catalog contract. [Checks 1.1 and 1.2](ARCHITECTURE.md#L15-L27)
+2. Measure selective reads and bound descriptor validation costs. [Checks 2.1 and 2.2](ARCHITECTURE.md#L29-L41)
+3. Qualify full validation and SDK parity for the next development candidate. [Checks 3.1 and 3.2](ARCHITECTURE.md#L43-L55)
+
 ## Verification plan
 
 Baseline `ecdf21565a`. Read the [architecture preamble](ARCHITECTURE.md#system-boundary) and [agent rules](AGENTS.md). These proposed checks track evidence separately from feature delivery. Existing release plans and policies retain their priority.
